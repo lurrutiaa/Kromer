@@ -1,0 +1,57 @@
+package com.kromer.app.data;
+
+import android.content.Context;
+import androidx.room.Database;
+import androidx.room.Room;
+import androidx.room.RoomDatabase;
+import androidx.room.migration.Migration;
+import androidx.sqlite.db.SupportSQLiteDatabase;
+import androidx.annotation.NonNull;
+
+@Database(entities = {Transaction.class, Debt.class}, version = 6, exportSchema = false)
+public abstract class FinanceDatabase extends RoomDatabase {
+    private static volatile FinanceDatabase instance;
+    private static final Migration MIGRATION_1_2 = new Migration(1, 2) {
+        @Override public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE debts ADD COLUMN alias TEXT");
+            db.execSQL("ALTER TABLE debts ADD COLUMN bank TEXT");
+            db.execSQL("ALTER TABLE debts ADD COLUMN cardType TEXT");
+        }
+    };
+    private static final Migration MIGRATION_2_3 = new Migration(2, 3) {
+        @Override public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE debts ADD COLUMN cardNetwork TEXT");
+            db.execSQL("ALTER TABLE debts ADD COLUMN artworkKey TEXT");
+        }
+    };
+    private static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE transactions ADD COLUMN applyLegalDeductions INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("UPDATE transactions SET applyLegalDeductions = 1 WHERE type = 'Ingreso' AND category = 'Salario'");
+        }
+    };
+    private static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE transactions ADD COLUMN sourceKey TEXT");
+        }
+    };
+    private static final Migration MIGRATION_5_6 = new Migration(5, 6) {
+        @Override public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE debts ADD COLUMN capitalRateBps INTEGER NOT NULL DEFAULT 300");
+            db.execSQL("ALTER TABLE debts ADD COLUMN annualInterestRateBps INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE debts ADD COLUMN interestAtCutCents INTEGER NOT NULL DEFAULT -1");
+            db.execSQL("ALTER TABLE debts ADD COLUMN feesCents INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE debts ADD COLUMN installmentsCents INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE debts ADD COLUMN overdueCents INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE debts ADD COLUMN committedPaymentCents INTEGER NOT NULL DEFAULT 0");
+        }
+    };
+    public abstract FinanceDao financeDao();
+    public static FinanceDatabase get(Context context) {
+        if (instance == null) synchronized (FinanceDatabase.class) {
+            if (instance == null) instance = Room.databaseBuilder(context.getApplicationContext(), FinanceDatabase.class, "kromer.db")
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build();
+        }
+        return instance;
+    }
+}

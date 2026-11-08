@@ -1,0 +1,22 @@
+# Android Studio y Gradle
+.gradle/
+.idea/
+build/
+**/build/
+local.properties
+*.iml
+*.hprof
+*.log
+
+# Resultados locales y archivos privados
+qa/
+dist/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.kromer
+
+# Archivos temporales del sistema
+.DS_Store
+Thumbs.db
