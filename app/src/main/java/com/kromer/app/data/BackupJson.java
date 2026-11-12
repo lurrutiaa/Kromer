@@ -13,15 +13,22 @@ public final class BackupJson {
     public static final class Snapshot {
         public final List<Transaction> transactions;
         public final List<Debt> debts;
+        public final List<Account> accounts;
         public final JSONObject settings;
-        Snapshot(List<Transaction> transactions,List<Debt> debts,JSONObject settings){
-            this.transactions=transactions;this.debts=debts;this.settings=settings;
+        Snapshot(List<Transaction> transactions,List<Debt> debts,List<Account> accounts,JSONObject settings){
+            this.transactions=transactions;this.debts=debts;this.accounts=accounts;this.settings=settings;
         }
     }
     private static Object nullable(String value){return value==null?JSONObject.NULL:value;}
     private static String optional(JSONObject json,String key){return json.isNull(key)?null:json.optString(key,null);}
     public static String encode(List<Transaction> transactions,List<Debt> debts,JSONObject settings) throws JSONException {
+        return encode(transactions,debts,new ArrayList<>(),settings);
+    }
+    public static String encode(List<Transaction> transactions,List<Debt> debts,List<Account> accounts,JSONObject settings) throws JSONException {
         JSONObject root=new JSONObject();root.put("format",1);root.put("settings",settings);
+        JSONArray accountRows=new JSONArray();for(Account a:accounts){JSONObject row=new JSONObject();row.put("id",a.id);
+            row.put("name",a.name);row.put("bank",a.bank);row.put("type",a.type);
+            row.put("openingBalanceCents",a.openingBalanceCents);accountRows.put(row);}root.put("accounts",accountRows);
         JSONArray debtRows=new JSONArray();
         for(Debt d:debts){
             JSONObject row=new JSONObject();row.put("id",d.id);row.put("kind",nullable(d.kind));row.put("alias",nullable(d.alias));
@@ -80,6 +87,15 @@ public final class BackupJson {
                 throw new JSONException("Movimiento inválido en el respaldo");
             transactions.add(t);
         }
-        return new Snapshot(transactions,debts,root.getJSONObject("settings"));
+        List<Account> accounts=new ArrayList<>();JSONArray accountRows=root.optJSONArray("accounts");
+        if(accountRows!=null){if(accountRows.length()>10000)throw new JSONException("Demasiadas cuentas");
+            Set<Long> accountIds=new HashSet<>();for(int i=0;i<accountRows.length();i++){
+                JSONObject row=accountRows.getJSONObject(i);Account a=new Account();a.id=row.getLong("id");
+                a.name=row.getString("name");a.bank=row.getString("bank");a.type=row.getString("type");
+                a.openingBalanceCents=row.getLong("openingBalanceCents");
+                if(a.id<=0||!accountIds.add(a.id)||a.name.trim().isEmpty()||a.bank.trim().isEmpty()||a.openingBalanceCents<0)
+                    throw new JSONException("Cuenta inválida en el respaldo");accounts.add(a);
+            }}
+        return new Snapshot(transactions,debts,accounts,root.getJSONObject("settings"));
     }
 }

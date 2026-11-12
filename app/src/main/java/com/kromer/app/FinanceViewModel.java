@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import com.kromer.app.data.Debt;
+import com.kromer.app.data.Account;
 import com.kromer.app.data.FinanceRepository;
 import com.kromer.app.data.BackupJson;
 import com.kromer.app.data.Transaction;
@@ -15,14 +16,17 @@ public class FinanceViewModel extends AndroidViewModel {
     private final FinanceRepository repository;
     public final LiveData<List<Transaction>> transactions;
     public final LiveData<List<Debt>> debts;
+    public final LiveData<List<Account>> accounts;
     public FinanceViewModel(@NonNull Application application) {
         super(application);
         repository = new FinanceRepository(application);
         transactions = repository.transactions();
         debts = repository.debts();
+        accounts = repository.accounts();
     }
     public void add(Transaction t) { repository.add(t); }
     public void add(Debt d) { repository.add(d); }
+    public void add(Account a) { repository.add(a); }
     public void update(Debt d) { repository.update(d); }
     public void delete(Debt d) { repository.delete(d); }
     public void update(Transaction t) { repository.update(t); }

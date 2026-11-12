@@ -8,7 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class AppSettings {
-    public static final String[] CATEGORIES={"Alimentación","Transporte","Servicios","Vivienda","Salud","Educación","Ocio","Otro"};
+    public static final String[] CATEGORIES={"Alimentación","Supermercado","Restaurantes y cafeterías","Transporte","Servicios del hogar","Servicios electrónicos","Compras y entretenimiento","Salud","Educación","Otros"};
     private final SharedPreferences prefs;
     public AppSettings(Context context){prefs=context.getSharedPreferences("kromer_settings",Context.MODE_PRIVATE);}
     public String defaultAccount(){return prefs.getString("default_account","Efectivo");}
@@ -53,7 +53,7 @@ public final class AppSettings {
         String mode=json.optString("appearance","dark");
         if(!mode.equals("dark")&&!mode.equals("light")&&!mode.equals("system"))mode="dark";
         String account=json.optString("defaultAccount","Efectivo");
-        if(!account.equals("Cuenta bancaria"))account="Efectivo";
+        if(account.trim().isEmpty())account="Efectivo";
         String category=json.optString("defaultExpenseCategory","Alimentación");
         boolean validCategory=false;for(String allowed:CATEGORIES)if(allowed.equals(category)){validCategory=true;break;}
         if(!validCategory)category="Alimentación";

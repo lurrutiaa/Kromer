@@ -23,6 +23,8 @@ public class FinanceRepository {
     public FinanceRepository(Context context) { this.context=context.getApplicationContext();dao = FinanceDatabase.get(context).financeDao(); }
     public LiveData<List<Transaction>> transactions() { return dao.watchTransactions(); }
     public LiveData<List<Debt>> debts() { return dao.watchDebts(); }
+    public LiveData<List<Account>> accounts() { return dao.watchAccounts(); }
+    public void add(Account value) { io.execute(() -> dao.insert(value)); }
     public void add(Transaction value) { io.execute(() -> dao.insert(value)); }
     public void add(Debt value) { io.execute(() -> dao.insert(value)); }
     public void update(Debt value) { io.execute(() -> dao.update(value)); }
@@ -37,7 +39,7 @@ public class FinanceRepository {
     });}
     public void exportBackup(Uri uri,char[] password,Result<Void> result){io.execute(()->{
         try{
-            String json=BackupJson.encode(dao.listTransactions(),dao.listDebts(),new AppSettings(context).toJson());
+            String json=BackupJson.encode(dao.listTransactions(),dao.listDebts(),dao.listAccounts(),new AppSettings(context).toJson());
             byte[] encrypted=BackupCodec.encrypt(json,password);
             try(OutputStream stream=context.getContentResolver().openOutputStream(uri,"wt")){
                 if(stream==null)throw new IllegalStateException("No se pudo abrir el archivo");stream.write(encrypted);
@@ -56,7 +58,7 @@ public class FinanceRepository {
     });}
     public void restore(BackupJson.Snapshot snapshot,Result<Void> result){io.execute(()->{
         try{
-            dao.replaceAll(snapshot.transactions,snapshot.debts);
+            dao.replaceAll(snapshot.transactions,snapshot.debts,snapshot.accounts);
             new AppSettings(context).applyJson(snapshot.settings);
             post(result,null,null);
         }catch(Exception error){post(result,null,error);}

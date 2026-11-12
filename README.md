@@ -7,8 +7,9 @@ Es una app Android hecha en **Java**, con **Room/SQLite** para guardar los datos
 ## Qué tiene ahorita
 
 - **Inicio:** dinero libre, ingresos, gastos, movimientos recientes, gráfico de gastos por categoría y tendencia de gastos. Puedo ver un mes o un año, hasta dos años hacia atrás.
-- **Movimientos:** puedo registrar ingresos, gastos y pagos de deudas. También puedo revisar compras que entran como borrador. Los ingresos de tipo salario tienen la opción de calcular descuentos de ley; los bonos no la usan.
-- **Deudas:** puedo agregar tarjetas y préstamos. En las tarjetas guardo el límite, saldo utilizado, tasa de interés anual, cargos, pago comprometido y diseño de la tarjeta. Al mantener presionada una tarjeta puedo editarla, registrar un pago real o eliminarla.
+- **Cuentas:** puedo agregar varias cuentas de ahorro o corrientes con nombre, banco y saldo inicial. El saldo que se muestra se estima con los movimientos que registre en cada cuenta. Desde aquí puedo abrir el historial de movimientos.
+- **Nueva transacción:** el botón central abre el formulario para registrar gastos, ingresos o pagos de deudas. También puedo revisar compras que entran como borrador. Los ingresos de tipo salario tienen la opción de calcular descuentos de ley; los bonos no la usan.
+- **Productos:** puedo agregar tarjetas y préstamos. En las tarjetas guardo el límite, saldo utilizado, tasa de interés anual, cargos, pago comprometido y diseño de la tarjeta. Al mantener presionada una tarjeta puedo editarla, registrar un pago real o eliminarla.
 - **Ajustes:** tema oscuro, claro o según el sistema; respaldo cifrado y restauración; valores predeterminados, alertas de presupuesto y controles para mensajes bancarios.
 
 El **pago mínimo de las tarjetas es una estimación**. Suma una porción de capital, intereses, IVA estimado sobre los intereses, comisiones/seguros, cuotas y mora. Si pongo el interés del estado de cuenta, la app usa ese valor. Si no, lo aproxima con el saldo y la tasa anual. El banco puede calcularlo de otra forma según los saldos diarios y las condiciones de la tarjeta. El dinero que planeo abonar y el pago que realmente hice se registran por separado.

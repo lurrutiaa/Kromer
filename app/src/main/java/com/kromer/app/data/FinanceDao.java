@@ -12,11 +12,14 @@ import java.util.List;
 public interface FinanceDao {
     @Query("SELECT * FROM transactions ORDER BY occurredAt DESC, id DESC") LiveData<List<Transaction>> watchTransactions();
     @Query("SELECT * FROM debts ORDER BY kind, name") LiveData<List<Debt>> watchDebts();
+    @Query("SELECT * FROM accounts ORDER BY bank, name") LiveData<List<Account>> watchAccounts();
+    @Query("SELECT * FROM accounts ORDER BY id") List<Account> listAccounts();
     @Query("SELECT * FROM transactions ORDER BY id") List<Transaction> listTransactions();
     @Query("SELECT * FROM debts ORDER BY id") List<Debt> listDebts();
     @Query("SELECT COUNT(*) FROM transactions WHERE sourceKey = :key") int countSourceKey(String key);
     @Insert long insert(Transaction value);
     @Insert long insert(Debt value);
+    @Insert long insert(Account value);
     @Update void update(Transaction value);
     @Update void update(Debt value);
     @Delete void delete(Transaction value);
@@ -28,9 +31,11 @@ public interface FinanceDao {
     }
     @Query("DELETE FROM transactions") void deleteAllTransactions();
     @Query("DELETE FROM debts") void deleteAllDebts();
-    @androidx.room.Transaction default void replaceAll(List<Transaction> transactions,List<Debt> debts){
-        deleteAllTransactions();deleteAllDebts();
+    @Query("DELETE FROM accounts") void deleteAllAccounts();
+    @androidx.room.Transaction default void replaceAll(List<Transaction> transactions,List<Debt> debts,List<Account> accounts){
+        deleteAllTransactions();deleteAllDebts();deleteAllAccounts();
         for(Debt debt:debts)insert(debt);
+        for(Account account:accounts)insert(account);
         for(Transaction transaction:transactions)insert(transaction);
     }
     @Query("UPDATE debts SET openingBalanceCents = openingBalanceCents - :amount, updatedAt = :time WHERE id = :id") void applyPayment(long id, long amount, long time);
