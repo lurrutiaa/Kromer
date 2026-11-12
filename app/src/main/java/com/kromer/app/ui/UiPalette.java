@@ -34,7 +34,7 @@ public final class UiPalette {
         alertButton=dark?0xFFFACC15:0xFFF3C94C;
         alertText=dark?0xFFFAFAFA:0xFF473914;
         navBlur=dark?0xFF17181B:0xFFF1F5F3;
-        navTint=dark?0xB51B1C20:0xDDF9FBFA;
+        navTint=dark?0x661B1C20:0x80F9FBFA;
         navBorder=dark?0x55FFFFFF:0x88D5DCDA;
         chartGrid=dark?0xFF36373B:0xFFD9E2DF;
         chartLine=dark?0xFF818CF8:0xFF6366F1;

@@ -132,9 +132,10 @@ public class MainActivity extends AppCompatActivity {
         navHost=findViewById(R.id.bottom_nav);nav=findViewById(R.id.nav_items);
         navBlur=findViewById(R.id.nav_blur);scroll=findViewById(R.id.scroll);
         navHost.setElevation(dp(14));
-        navBlur.setBackground(shape(palette.navBlur,0,30));navBlur.setClipToOutline(true);
+        navBlur.setBackground(shape(Color.TRANSPARENT,0,30));navBlur.setClipToOutline(true);
+        navBlur.setScaleType(ImageView.ScaleType.FIT_XY);
         findViewById(R.id.nav_tint).setBackground(shape(palette.navTint,palette.navBorder,30));
-        if(Build.VERSION.SDK_INT>=31)navBlur.setRenderEffect(RenderEffect.createBlurEffect(dp(9),dp(9),Shader.TileMode.CLAMP));
+        if(Build.VERSION.SDK_INT>=31)navBlur.setRenderEffect(RenderEffect.createBlurEffect(dp(6),dp(6),Shader.TileMode.CLAMP));
         scroll.setOnScrollChangeListener((View.OnScrollChangeListener)(view,x,y,oldX,oldY)->updateNavBackdrop());
         model=new ViewModelProvider(this).get(FinanceViewModel.class);
         model.transactions.observe(this, values -> { transactions=values; if (!screen.equals("add")) render(); });
@@ -327,15 +328,15 @@ public class MainActivity extends AppCompatActivity {
     private void updateNavBackdrop(){
         if(navHost.getVisibility()!=View.VISIBLE||navBlur.getWidth()==0||scroll.getHeight()==0)return;
         long now=SystemClock.uptimeMillis();if(now-lastNavCapture<32)return;lastNavCapture=now;
-        int width=Math.max(1,navBlur.getWidth()/3),height=Math.max(1,navBlur.getHeight()/3);
+        int width=Math.max(1,navBlur.getWidth()/2),height=Math.max(1,navBlur.getHeight()/2);
         if(navBitmap==null||navBitmap.getWidth()!=width||navBitmap.getHeight()!=height){
             if(navBitmap!=null)navBitmap.recycle();navBitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);navBlur.setImageBitmap(navBitmap);
         }
-        navBitmap.eraseColor(Color.TRANSPARENT);
-        int[] navLocation=new int[2],scrollLocation=new int[2];navBlur.getLocationOnScreen(navLocation);scroll.getLocationOnScreen(scrollLocation);
-        Canvas canvas=new Canvas(navBitmap);canvas.scale(1f/3f,1f/3f);
-        canvas.translate(scrollLocation[0]-navLocation[0],scrollLocation[1]-navLocation[1]);
-        scroll.draw(canvas);navBlur.invalidate();
+        navBitmap.eraseColor(BG);
+        int[] navLocation=new int[2],contentLocation=new int[2];navBlur.getLocationOnScreen(navLocation);content.getLocationOnScreen(contentLocation);
+        Canvas canvas=new Canvas(navBitmap);canvas.scale(0.5f,0.5f);
+        canvas.translate(contentLocation[0]-navLocation[0],contentLocation[1]-navLocation[1]);
+        content.draw(canvas);navBlur.invalidate();
     }
     private void periodPicker(LinearLayout parent){
         LinearLayout modes=row();
