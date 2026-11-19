@@ -2,6 +2,7 @@ package com.kromer.app.finance;
 
 import com.kromer.app.data.Transaction;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.HashMap;
@@ -26,6 +27,20 @@ public final class PeriodTotals {
             gross+=transaction.amountCents;
             if("Ingreso".equals(type)&&transaction.applyLegalDeductions&&"Salario".equals(transaction.category))
                 salaryByMonth.merge(transactionMonth(transaction,zone),transaction.amountCents,Long::sum);
+        }
+        if("Ingreso".equals(type))for(long salary:salaryByMonth.values())gross-=LegalDeductions.calculate(salary).totalCents;
+        return gross;
+    }
+    public static long totalRange(List<Transaction> transactions,String type,LocalDate from,LocalDate through,ZoneId zone){
+        if(from.isAfter(through))throw new IllegalArgumentException("Rango de fechas inválido");
+        long gross=0;Map<YearMonth,Long> salaryByMonth=new HashMap<>();
+        for(Transaction transaction:transactions){
+            if(!"confirmed".equals(transaction.status)||!type.equals(transaction.type))continue;
+            LocalDate date=Instant.ofEpochMilli(transaction.occurredAt).atZone(zone).toLocalDate();
+            if(date.isBefore(from)||date.isAfter(through))continue;
+            gross+=transaction.amountCents;
+            if("Ingreso".equals(type)&&transaction.applyLegalDeductions&&"Salario".equals(transaction.category))
+                salaryByMonth.merge(YearMonth.from(date),transaction.amountCents,Long::sum);
         }
         if("Ingreso".equals(type))for(long salary:salaryByMonth.values())gross-=LegalDeductions.calculate(salary).totalCents;
         return gross;

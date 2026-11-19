@@ -28,13 +28,18 @@ public class FinanceViewModel extends AndroidViewModel {
     public void add(Debt d) { repository.add(d); }
     public void add(Account a) { repository.add(a); }
     public void update(Debt d) { repository.update(d); }
+    public void updateCard(Debt d) { repository.updateCard(d); }
     public void delete(Debt d) { repository.delete(d); }
     public void update(Transaction t) { repository.update(t); }
     public void delete(Transaction t) { repository.delete(t); }
+    public void deleteDrafts(List<Long> ids,FinanceRepository.Result<Integer> result){repository.deleteDrafts(ids,result);}
     public void payDebt(Transaction t) { repository.payDebt(t); }
     public void addCardPurchase(Transaction t) { repository.addCardPurchase(t); }
     public void addBankDraft(Transaction t,FinanceRepository.Result<Boolean> result){repository.addBankDraft(t,result);}
+    public void confirmBankDraft(Transaction t,FinanceRepository.Result<Boolean> result){repository.confirmBankDraft(t,result);}
     public void exportBackup(Uri uri,char[] password,FinanceRepository.Result<Void> result){repository.exportBackup(uri,password,result);}
+    public void createEncryptedBackup(char[] password,FinanceRepository.Result<byte[]> result){repository.createEncryptedBackup(password,result);}
+    public void previewEncryptedBackup(byte[] data,char[] password,FinanceRepository.Result<BackupJson.Snapshot> result){repository.previewEncryptedBackup(data,password,result);}
     public void previewRestore(Uri uri,char[] password,FinanceRepository.Result<BackupJson.Snapshot> result){repository.previewRestore(uri,password,result);}
     public void restore(BackupJson.Snapshot snapshot,FinanceRepository.Result<Void> result){repository.restore(snapshot,result);}
 }

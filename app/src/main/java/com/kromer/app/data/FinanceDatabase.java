@@ -8,7 +8,7 @@ import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.annotation.NonNull;
 
-@Database(entities = {Transaction.class, Debt.class, Account.class}, version = 7, exportSchema = false)
+@Database(entities = {Transaction.class, Debt.class, Account.class}, version = 11, exportSchema = false)
 public abstract class FinanceDatabase extends RoomDatabase {
     private static volatile FinanceDatabase instance;
     private static final Migration MIGRATION_1_2 = new Migration(1, 2) {
@@ -51,11 +51,31 @@ public abstract class FinanceDatabase extends RoomDatabase {
             db.execSQL("CREATE TABLE IF NOT EXISTS accounts (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT, bank TEXT, type TEXT, openingBalanceCents INTEGER NOT NULL)");
         }
     };
+    private static final Migration MIGRATION_7_8 = new Migration(7, 8) {
+        @Override public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE debts ADD COLUMN termMonths INTEGER NOT NULL DEFAULT 0");
+        }
+    };
+    private static final Migration MIGRATION_8_9 = new Migration(8, 9) {
+        @Override public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE debts ADD COLUMN cutDay INTEGER NOT NULL DEFAULT 0");
+        }
+    };
+    private static final Migration MIGRATION_9_10 = new Migration(9, 10) {
+        @Override public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE debts ADD COLUMN parentCardId INTEGER");
+        }
+    };
+    private static final Migration MIGRATION_10_11 = new Migration(10, 11) {
+        @Override public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE transactions ADD COLUMN note TEXT");
+        }
+    };
     public abstract FinanceDao financeDao();
     public static FinanceDatabase get(Context context) {
         if (instance == null) synchronized (FinanceDatabase.class) {
             if (instance == null) instance = Room.databaseBuilder(context.getApplicationContext(), FinanceDatabase.class, "kromer.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build();
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).build();
         }
         return instance;
     }

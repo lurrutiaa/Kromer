@@ -9,11 +9,28 @@ public class BankMessageParserTest {
         assertNotNull(parsed);
         assertEquals(123456,parsed.amountCents);
         assertEquals(parsed.sourceKey,BankMessageParser.parse("bac","Compra con tarjeta por USD 1,234.56 en supermercado").sourceKey);
+        assertEquals(parsed.sourceKey,BankMessageParser.parse("OTRO-BANCO","Compra con tarjeta por USD 1,234.56 en supermercado").sourceKey);
     }
 
     @Test public void supportsCommaDecimalsAndRejectsNonPurchases() {
         assertEquals(4950,BankMessageParser.parse("Banco","Consumo por US$49,50 aprobado").amountCents);
         assertNull(BankMessageParser.parse("Banco","Tu saldo disponible es USD 49.50"));
         assertNull(BankMessageParser.parse("Banco","Compra aprobada sin monto"));
+    }
+
+    @Test public void extractsMerchantsFromBankExamples() {
+        BankMessageParser.Parsed cuscatlan=BankMessageParser.parse("B.CUSCATLAN",
+            "Alerta de compra B.CUSCATLAN con su Tarjeta de Credito Titular 0000 por USD11.04 en FARM UNO MACHU PICCHU el 2026-09-20 20:49. Mas inf. 00000000");
+        assertEquals(1104,cuscatlan.amountCents);
+        assertEquals("FARM UNO MACHU PICCHU",cuscatlan.merchant);
+        BankMessageParser.Parsed amex=BankMessageParser.parse("+50370000000",
+            "Alertas PRF AMEX 0000: has realizado una compra por USD 6.99 en el comercio: AMAZON DIGITAL DOWNLOA 2026/09/20 02:50:55 Inf. https://example.com/x");
+        assertEquals("AMAZON DIGITAL DOWNLOA",amex.merchant);
+    }
+
+    @Test public void configurableKeywordsDoNotDependOnSender() {
+        assertNotNull(BankMessageParser.parse("BANCO-NUEVO","Cargo por USD 3.25 en CAFÉ el 2026-11-11","cargo"));
+        assertNull(BankMessageParser.parse("BANCO-NUEVO","Tu saldo es USD 3.25","cargo"));
+        assertFalse(BankMessageParser.matchesKeyword("recompra", "compra"));
     }
 }

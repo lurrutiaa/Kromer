@@ -28,13 +28,22 @@ public class FinanceRepository {
     public void add(Transaction value) { io.execute(() -> dao.insert(value)); }
     public void add(Debt value) { io.execute(() -> dao.insert(value)); }
     public void update(Debt value) { io.execute(() -> dao.update(value)); }
+    public void updateCard(Debt value) { io.execute(() -> dao.updateCard(value)); }
     public void delete(Debt value) { io.execute(() -> dao.removeDebt(value)); }
     public void update(Transaction value) { io.execute(() -> dao.update(value)); }
     public void delete(Transaction value) { io.execute(() -> dao.removeTransaction(value)); }
+    public void deleteDrafts(List<Long> ids,Result<Integer> result){io.execute(()->{
+        try{post(result,dao.deleteDrafts(ids),null);}
+        catch(Exception error){post(result,null,error);}
+    });}
     public void payDebt(Transaction payment) { io.execute(() -> dao.recordPayment(payment)); }
     public void addCardPurchase(Transaction expense) { io.execute(() -> dao.recordCardPurchase(expense)); }
     public void addBankDraft(Transaction draft,Result<Boolean> result){io.execute(()->{
-        try{boolean added=dao.countSourceKey(draft.sourceKey)==0;if(added)dao.insert(draft);post(result,added,null);}
+        try{post(result,dao.insertBankDraftIfMissing(draft),null);}
+        catch(Exception error){post(result,null,error);}
+    });}
+    public void confirmBankDraft(Transaction reviewed,Result<Boolean> result){io.execute(()->{
+        try{post(result,dao.confirmBankDraft(reviewed),null);}
         catch(Exception error){post(result,null,error);}
     });}
     public void exportBackup(Uri uri,char[] password,Result<Void> result){io.execute(()->{
@@ -46,6 +55,16 @@ public class FinanceRepository {
             }
             post(result,null,null);
         }catch(Exception error){post(result,null,error);}finally{Arrays.fill(password,'\0');}
+    });}
+    public void createEncryptedBackup(char[] password,Result<byte[]> result){io.execute(()->{
+        try{
+            String json=BackupJson.encode(dao.listTransactions(),dao.listDebts(),dao.listAccounts(),new AppSettings(context).toJson());
+            post(result,BackupCodec.encrypt(json,password),null);
+        }catch(Exception error){post(result,null,error);}finally{Arrays.fill(password,'\0');}
+    });}
+    public void previewEncryptedBackup(byte[] data,char[] password,Result<BackupJson.Snapshot> result){io.execute(()->{
+        try{post(result,BackupJson.decode(BackupCodec.decrypt(data,password)),null);}
+        catch(Exception error){post(result,null,error);}finally{Arrays.fill(password,'\0');}
     });}
     public void previewRestore(Uri uri,char[] password,Result<BackupJson.Snapshot> result){io.execute(()->{
         try(InputStream stream=context.getContentResolver().openInputStream(uri)){

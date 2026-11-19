@@ -11,6 +11,7 @@ public class Transaction {
     public String type;
     public String category;
     public String description;
+    public String note;
     public String account;
     public String source;
     public String sourceKey;

@@ -20,7 +20,7 @@ public final class BackupCodec {
         finally{spec.clearPassword();}
     }
     public static byte[] encrypt(String json,char[] password) throws Exception {
-        if(password.length<8)throw new IllegalArgumentException("La clave debe tener al menos 8 caracteres");
+        if(password.length<6)throw new IllegalArgumentException("La clave debe tener al menos 6 caracteres");
         SecureRandom random=new SecureRandom();byte[] salt=new byte[SALT_BYTES],iv=new byte[IV_BYTES];
         random.nextBytes(salt);random.nextBytes(iv);
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key(password,salt),new GCMParameterSpec(128,iv));

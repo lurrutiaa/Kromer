@@ -1,35 +1,49 @@
 # Kromer
 
-Estoy haciendo Kromer para llevar el control de mi dinero desde el teléfono. La idea salió de mi presupuesto en Excel: quiero ver cuánto me queda, en qué estoy gastando y cuánto tengo comprometido para pagar cada mes.
+Kromer es una aplicación Android para registrar movimientos, consultar saldos y planificar el pago de deudas. Los datos financieros se almacenan en el dispositivo con Room/SQLite. La aplicación puede usarse sin crear una cuenta y, por ahora, trabaja en USD.
 
-Es una app Android hecha en **Java**, con **Room/SQLite** para guardar los datos en el dispositivo. Por ahora trabaja en **USD**.
+## Funcionalidades
 
-## Qué tiene ahorita
+- **Inicio:** balance disponible, ingresos, gastos, movimientos recientes y gráficos de tendencia y gastos por categoría. Permite consultar el mes actual, el anterior o un rango de fechas personalizado.
+- **Cuentas:** cuentas de ahorro y corrientes con saldo estimado a partir del saldo inicial y los movimientos registrados. Muestra los últimos movimientos y permite abrir el historial completo.
+- **Movimientos:** registro de ingresos, gastos y pagos de deuda, con categoría, cuenta o tarjeta y una nota opcional. Las compras detectadas por SMS quedan en una sección separada hasta que se confirmen o descarten.
+- **Productos:** tarjetas de crédito, préstamos y extra-financiamientos. Cada tarjeta muestra saldo utilizado, pago comprometido, tasa de interés y fecha límite de pago calculada desde el corte.
+- **Estrategias de liquidación:** avalancha, bola de nieve y liberar cuota. Calcula pagos sugeridos para objetivos de 6, 12 o 24 meses y, si hay un salario configurado, aplica un límite mensual del 50 % de ese salario.
+- **Ajustes:** apariencia, paletas Kromer, Rey Helado y Pixies, salario mensual, presupuestos, recordatorios de tarjetas y detección opcional de compras por SMS.
+- **Respaldos:** una cuenta opcional permite guardar y restaurar copias cifradas mediante la API del proyecto. El uso diario de la aplicación no requiere iniciar sesión.
 
-- **Inicio:** dinero libre, ingresos, gastos, movimientos recientes, gráfico de gastos por categoría y tendencia de gastos. Puedo ver un mes o un año, hasta dos años hacia atrás.
-- **Cuentas:** puedo agregar varias cuentas de ahorro o corrientes con nombre, banco y saldo inicial. El saldo que se muestra se estima con los movimientos que registre en cada cuenta. Desde aquí puedo abrir el historial de movimientos.
-- **Nueva transacción:** el botón central abre el formulario para registrar gastos, ingresos o pagos de deudas. También puedo revisar compras que entran como borrador. Los ingresos de tipo salario tienen la opción de calcular descuentos de ley; los bonos no la usan.
-- **Productos:** puedo agregar tarjetas y préstamos. En las tarjetas guardo el límite, saldo utilizado, tasa de interés anual, cargos, pago comprometido y diseño de la tarjeta. Al mantener presionada una tarjeta puedo editarla, registrar un pago real o eliminarla.
-- **Ajustes:** tema oscuro, claro o según el sistema; respaldo cifrado y restauración; valores predeterminados, alertas de presupuesto y controles para mensajes bancarios.
+Los pagos sugeridos, cuotas e intereses son estimaciones basadas en los datos registrados. Pueden diferir de los importes calculados por cada entidad financiera. El pago comprometido de una tarjeta es una referencia personal y no modifica el cálculo de las estrategias.
 
-El **pago mínimo de las tarjetas es una estimación**. Suma una porción de capital, intereses, IVA estimado sobre los intereses, comisiones/seguros, cuotas y mora. Si pongo el interés del estado de cuenta, la app usa ese valor. Si no, lo aproxima con el saldo y la tasa anual. El banco puede calcularlo de otra forma según los saldos diarios y las condiciones de la tarjeta. El dinero que planeo abonar y el pago que realmente hice se registran por separado.
+## Tecnologías
 
-## Cómo correrlo
+- Aplicación Android en Java 17, con AndroidX y Room/SQLite.
+- Gradle Wrapper y Android Gradle Plugin para la compilación.
+- API de respaldos en FastAPI con PostgreSQL y Docker Compose. La contraseña de la cuenta se almacena como hash Argon2id; los respaldos se cifran en el dispositivo antes de enviarse.
 
-1. Instala Android Studio y el SDK de Android.
-2. Abre la carpeta del proyecto en Android Studio y deja que Gradle sincronice.
-3. Selecciona un emulador o conecta tu teléfono Android y ejecuta `app`.
+## Ejecutar la aplicación
 
-Para generar un APK de prueba desde la terminal:
+1. Instalar Android Studio y el SDK de Android.
+2. Abrir la raíz del repositorio como proyecto y esperar a que termine la sincronización de Gradle.
+3. Seleccionar un dispositivo Android o un emulador y ejecutar la configuración `app`.
+
+La aplicación requiere Android 8.0 (API 26) o superior. Para generar un APK de depuración desde la raíz del proyecto:
 
 ```powershell
 .\gradlew.bat assembleDebug
 ```
 
-Queda en `app/build/outputs/apk/debug/app-debug.apk`. Es un APK **debug**, pensado para probar la app. `local.properties` se genera en tu computadora con la ubicación de tu SDK y no va en el repositorio.
+El archivo generado queda en `app/build/outputs/apk/debug/app-debug.apk`. `local.properties` contiene la ruta local del SDK y no debe añadirse al repositorio.
 
-## Lo que falta
+## Estructura del repositorio
 
-Todavía no lee SMS automáticamente ni importa el Excel. Sí puedo pegar o compartir manualmente el texto de un aviso bancario para crear un movimiento pendiente de revisión. Tampoco hay sincronización con bancos ni conciliación automática con el estado de cuenta.
+| Ruta | Contenido |
+| --- | --- |
+| `app/` | Aplicación Android, datos locales e interfaz. |
+| `server/` | API y configuración de contenedores para respaldos. |
+| `design-reference/` | Referencias visuales del proyecto. |
 
-`design-reference/` guarda las pantallas de Stitch que usé como referencia visual. Los recursos que usa la app están dentro de `app/src/main/res/`.
+La configuración de despliegue del servidor se documenta en [`server/README.md`](server/README.md). Los archivos de entorno, claves, bases de datos locales y APK generados deben permanecer fuera del control de versiones.
+
+## Estado del proyecto
+
+Kromer no importa hojas de cálculo ni sincroniza movimientos directamente con bancos. Las compras detectadas en mensajes se revisan antes de incorporarlas al historial.

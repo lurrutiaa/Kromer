@@ -16,6 +16,11 @@ dist/
 *.jks
 *.keystore
 *.kromer
+server/.env
+server/.ssh_known_hosts
+server/.ssh_key
+__pycache__/
+*.pyc
 
 # Archivos temporales del sistema
 .DS_Store

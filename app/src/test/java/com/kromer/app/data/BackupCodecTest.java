@@ -10,7 +10,7 @@ import java.util.Arrays;
 public class BackupCodecTest {
     @Test public void encryptedBackupRoundTripsAndDoesNotExposePlaintext() throws Exception {
         String content="{\"movimientos\":\"salario $123.45\"}";
-        char[] password="private-password".toCharArray();
+        char[] password="abc123".toCharArray();
         byte[] encrypted=BackupCodec.encrypt(content,password);
         assertFalse(new String(encrypted,StandardCharsets.ISO_8859_1).contains("salario"));
         assertEquals(content,BackupCodec.decrypt(encrypted,password));

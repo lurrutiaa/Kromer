@@ -17,11 +17,18 @@ public class SpendingTrendView extends View {
     private long[] values=new long[0];
     private boolean yearly;
     private long maximum;
+    private String firstTick="1",middleTick="15",lastTick="30",emptyText="Aún no hay gastos en el período";
 
     public SpendingTrendView(Context context){super(context);bodyFont=getResources().getFont(R.font.amulya_regular);palette=new UiPalette(context);}
     public void setData(long[] values,boolean yearly){
-        this.values=values.clone();this.yearly=yearly;maximum=0;for(long value:values)maximum=Math.max(maximum,value);
-        setContentDescription(maximum==0?"Sin gastos en el período":yearly?"Tendencia mensual de gastos del año":"Tendencia diaria de gastos del mes");invalidate();
+        setData(values,yearly?"Ene":"1",yearly?"Jun":String.valueOf((values.length+1)/2),
+            yearly?"Dic":String.valueOf(values.length),yearly?"Aún no hay gastos este año":"Aún no hay gastos este mes");
+        this.yearly=yearly;
+    }
+    public void setData(long[] values,String first,String middle,String last,String empty){
+        this.values=values.clone();firstTick=first;middleTick=middle;lastTick=last;emptyText=empty;
+        maximum=0;for(long value:values)maximum=Math.max(maximum,value);
+        setContentDescription(maximum==0?empty:"Tendencia de gastos en el período");invalidate();
     }
     private Path curve(float[] xs,float[] ys){
         Path path=new Path();path.moveTo(xs[0],ys[0]);
@@ -49,11 +56,11 @@ public class SpendingTrendView extends View {
             canvas.drawPath(line,paint);
         }else{
             paint.setStyle(Paint.Style.FILL);paint.setColor(palette.muted);paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTextSize(13*density);canvas.drawText(yearly?"Aún no hay gastos este año":"Aún no hay gastos este mes",getWidth()/2f,(top+bottom)/2f,paint);
+            paint.setTextSize(13*density);canvas.drawText(emptyText,getWidth()/2f,(top+bottom)/2f,paint);
         }
         paint.setStyle(Paint.Style.FILL);paint.setColor(palette.muted);paint.setTextSize(11*density);
-        paint.setTextAlign(Paint.Align.LEFT);canvas.drawText(yearly?"Ene":"1",left,bottom+19*density,paint);
-        if(values.length>1){paint.setTextAlign(Paint.Align.CENTER);canvas.drawText(yearly?"Jun":String.valueOf((values.length+1)/2),getWidth()/2f,bottom+19*density,paint);
-            paint.setTextAlign(Paint.Align.RIGHT);canvas.drawText(yearly?"Dic":String.valueOf(values.length),right,bottom+19*density,paint);}
+        paint.setTextAlign(Paint.Align.LEFT);canvas.drawText(firstTick,left,bottom+19*density,paint);
+        if(values.length>1){paint.setTextAlign(Paint.Align.CENTER);canvas.drawText(middleTick,getWidth()/2f,bottom+19*density,paint);
+            paint.setTextAlign(Paint.Align.RIGHT);canvas.drawText(lastTick,right,bottom+19*density,paint);}
     }
 }
