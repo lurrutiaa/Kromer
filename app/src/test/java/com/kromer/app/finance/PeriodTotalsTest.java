@@ -30,4 +30,11 @@ public class PeriodTotalsTest {
         assertEquals(46000,PeriodTotals.total(Arrays.asList(january,december,previousYear),"Ingreso",YearMonth.of(2026,6),true,ZONE));
         assertEquals(99000,PeriodTotals.total(Arrays.asList(january,december,previousYear),"Ingreso",YearMonth.of(2025,6),true,ZONE));
     }
+    @Test public void customRangeIncludesBothEndpointsAndSkipsOutsideDates(){
+        Transaction first=income("Bono",12000,1,false);
+        Transaction last=income("Bono",34000,2,false);
+        Transaction outside=income("Bono",99000,3,false);
+        assertEquals(46000,PeriodTotals.totalRange(Arrays.asList(first,last,outside),"Ingreso",
+            LocalDate.of(2026,1,5),LocalDate.of(2026,2,5),ZONE));
+    }
 }

@@ -33,9 +33,10 @@ public final class BackupJson {
         for(Debt d:debts){
             JSONObject row=new JSONObject();row.put("id",d.id);row.put("kind",nullable(d.kind));row.put("alias",nullable(d.alias));
             row.put("name",nullable(d.name));row.put("bank",nullable(d.bank));row.put("cardType",nullable(d.cardType));
-            row.put("cardNetwork",nullable(d.cardNetwork));row.put("artworkKey",nullable(d.artworkKey));
+            row.put("cardNetwork",nullable(d.cardNetwork));row.put("artworkKey",nullable(d.artworkKey));row.put("cutDay",d.cutDay);
+            row.put("parentCardId",d.parentCardId==null?JSONObject.NULL:d.parentCardId);
             row.put("openingBalanceCents",d.openingBalanceCents);row.put("limitOrOriginalCents",d.limitOrOriginalCents);
-            row.put("monthlyPaymentCents",d.monthlyPaymentCents);row.put("capitalRateBps",d.capitalRateBps);
+            row.put("monthlyPaymentCents",d.monthlyPaymentCents);row.put("termMonths",d.termMonths);row.put("capitalRateBps",d.capitalRateBps);
             row.put("annualInterestRateBps",d.annualInterestRateBps);row.put("interestAtCutCents",d.interestAtCutCents);
             row.put("feesCents",d.feesCents);row.put("installmentsCents",d.installmentsCents);row.put("overdueCents",d.overdueCents);
             row.put("committedPaymentCents",d.committedPaymentCents);row.put("updatedAt",d.updatedAt);debtRows.put(row);
@@ -45,7 +46,7 @@ public final class BackupJson {
         for(Transaction t:transactions){
             JSONObject row=new JSONObject();row.put("id",t.id);row.put("occurredAt",t.occurredAt);
             row.put("amountCents",t.amountCents);row.put("type",nullable(t.type));row.put("category",nullable(t.category));
-            row.put("description",nullable(t.description));row.put("account",nullable(t.account));row.put("source",nullable(t.source));
+            row.put("description",nullable(t.description));row.put("note",nullable(t.note));row.put("account",nullable(t.account));row.put("source",nullable(t.source));
             row.put("status",nullable(t.status));row.put("debtId",t.debtId==null?JSONObject.NULL:t.debtId);
             row.put("applyLegalDeductions",t.applyLegalDeductions);row.put("sourceKey",nullable(t.sourceKey));transactionRows.put(row);
         }
@@ -60,24 +61,30 @@ public final class BackupJson {
         for(int i=0;i<debtRows.length();i++){
             JSONObject row=debtRows.getJSONObject(i);Debt d=new Debt();d.id=row.getLong("id");d.kind=row.getString("kind");
             d.alias=optional(row,"alias");d.name=row.getString("name");d.bank=optional(row,"bank");
-            d.cardType=optional(row,"cardType");d.cardNetwork=optional(row,"cardNetwork");d.artworkKey=optional(row,"artworkKey");
+            d.cardType=optional(row,"cardType");d.cardNetwork=optional(row,"cardNetwork");d.artworkKey=optional(row,"artworkKey");d.cutDay=row.optInt("cutDay",0);
+            d.parentCardId=row.isNull("parentCardId")?null:row.getLong("parentCardId");
             d.openingBalanceCents=row.getLong("openingBalanceCents");d.limitOrOriginalCents=row.getLong("limitOrOriginalCents");
-            d.monthlyPaymentCents=row.getLong("monthlyPaymentCents");d.capitalRateBps=row.optInt("capitalRateBps",300);
+            d.monthlyPaymentCents=row.getLong("monthlyPaymentCents");d.termMonths=row.optInt("termMonths",0);d.capitalRateBps=row.optInt("capitalRateBps",300);
             d.annualInterestRateBps=row.optInt("annualInterestRateBps",0);d.interestAtCutCents=row.optLong("interestAtCutCents",-1);
             d.feesCents=row.optLong("feesCents",0);d.installmentsCents=row.optLong("installmentsCents",0);
             d.overdueCents=row.optLong("overdueCents",0);d.committedPaymentCents=row.optLong("committedPaymentCents",0);
             d.updatedAt=row.getLong("updatedAt");
-            if(d.id<=0||!debtIds.add(d.id)||d.name.trim().isEmpty()||d.openingBalanceCents<0||d.limitOrOriginalCents<0||d.monthlyPaymentCents<0
-                ||d.capitalRateBps<0||d.capitalRateBps>10000||d.annualInterestRateBps<0||d.annualInterestRateBps>10000
-                ||d.interestAtCutCents< -1||d.feesCents<0||d.installmentsCents<0||d.overdueCents<0||d.committedPaymentCents<0)
+            if(d.id<=0||!debtIds.add(d.id)||d.name.trim().isEmpty()||d.openingBalanceCents<0||d.limitOrOriginalCents<0||d.monthlyPaymentCents<0||d.termMonths<0
+                ||d.cutDay<0||d.cutDay>31||d.capitalRateBps<0||d.capitalRateBps>10000||d.annualInterestRateBps<0||d.annualInterestRateBps>10000
+                ||d.interestAtCutCents< -1||d.feesCents<0||d.installmentsCents<0||d.overdueCents<0||d.committedPaymentCents<0
+                ||(d.parentCardId!=null&&d.parentCardId<=0))
                 throw new JSONException("Deuda inválida en el respaldo");
             debts.add(d);
+        }
+        for(Debt d:debts)if(d.parentCardId!=null){
+            boolean found=false;for(Debt parent:debts)if(parent.id==d.parentCardId&&"Tarjeta".equals(parent.kind)){found=true;break;}
+            if(!found||!"Extra-financiamiento".equals(d.kind))throw new JSONException("Extra-financiamiento sin tarjeta en el respaldo");
         }
         List<Transaction> transactions=new ArrayList<>();Set<Long> transactionIds=new HashSet<>();
         for(int i=0;i<transactionRows.length();i++){
             JSONObject row=transactionRows.getJSONObject(i);Transaction t=new Transaction();t.id=row.getLong("id");
             t.occurredAt=row.getLong("occurredAt");t.amountCents=row.getLong("amountCents");t.type=row.getString("type");
-            t.category=optional(row,"category");t.description=row.getString("description");t.account=optional(row,"account");
+            t.category=optional(row,"category");t.description=row.getString("description");t.note=optional(row,"note");t.account=optional(row,"account");
             t.source=optional(row,"source");t.status=row.getString("status");
             t.debtId=row.isNull("debtId")?null:row.getLong("debtId");t.applyLegalDeductions=row.optBoolean("applyLegalDeductions",false);
             t.sourceKey=optional(row,"sourceKey");

@@ -1,0 +1,13 @@
+{
+    default_sni 159.54.144.45
+}
+
+159.54.144.45 {
+    encode zstd gzip
+    tls {
+        issuer acme {
+            profile shortlived
+        }
+    }
+    reverse_proxy 127.0.0.1:8391
+}

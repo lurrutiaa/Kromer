@@ -13,9 +13,12 @@ public class Debt {
     public String cardType;
     public String cardNetwork;
     public String artworkKey;
+    public Long parentCardId;
+    public int cutDay;
     public long openingBalanceCents;
     public long limitOrOriginalCents;
     public long monthlyPaymentCents;
+    public int termMonths;
     public int capitalRateBps = 300;
     public int annualInterestRateBps;
     public long interestAtCutCents = -1;

@@ -17,15 +17,30 @@ public interface FinanceDao {
     @Query("SELECT * FROM transactions ORDER BY id") List<Transaction> listTransactions();
     @Query("SELECT * FROM debts ORDER BY id") List<Debt> listDebts();
     @Query("SELECT COUNT(*) FROM transactions WHERE sourceKey = :key") int countSourceKey(String key);
+    @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1") Transaction transactionById(long id);
+    @Query("SELECT * FROM debts WHERE id = :id LIMIT 1") Debt debtById(long id);
+    @androidx.room.Transaction default boolean insertBankDraftIfMissing(Transaction draft) {
+        if (countSourceKey(draft.sourceKey) > 0) return false;
+        insert(draft); return true;
+    }
     @Insert long insert(Transaction value);
     @Insert long insert(Debt value);
     @Insert long insert(Account value);
     @Update void update(Transaction value);
     @Update void update(Debt value);
+    @Query("UPDATE debts SET annualInterestRateBps = :rate WHERE parentCardId = :cardId") void updateExtraRates(long cardId,int rate);
+    @androidx.room.Transaction default void updateCard(Debt card){
+        update(card);updateExtraRates(card.id,card.annualInterestRateBps);
+    }
     @Delete void delete(Transaction value);
+    @Query("DELETE FROM transactions WHERE status = 'draft' AND id IN (:ids)") int deleteDrafts(List<Long> ids);
     @Delete void delete(Debt value);
     @Query("UPDATE transactions SET debtId = NULL WHERE debtId = :id") void detachTransactions(long id);
+    @Query("SELECT * FROM debts WHERE parentCardId = :cardId") List<Debt> extrasForCard(long cardId);
     @androidx.room.Transaction default void removeDebt(Debt value) {
+        for(Debt extra:extrasForCard(value.id)){
+            detachTransactions(extra.id);delete(extra);
+        }
         detachTransactions(value.id);
         delete(value);
     }
@@ -47,6 +62,17 @@ public interface FinanceDao {
     @androidx.room.Transaction default void recordCardPurchase(Transaction expense) {
         insert(expense);
         addToDebt(expense.debtId, expense.amountCents, expense.occurredAt);
+    }
+    @androidx.room.Transaction default boolean confirmBankDraft(Transaction reviewed) {
+        Transaction current=transactionById(reviewed.id);
+        if(current==null||!"draft".equals(current.status))return false;
+        if(reviewed.debtId!=null){
+            Debt card=debtById(reviewed.debtId);
+            if(card==null||!"Tarjeta".equals(card.kind))throw new IllegalArgumentException("La tarjeta ya no está disponible");
+            addToDebt(card.id,reviewed.amountCents,System.currentTimeMillis());
+        }
+        update(reviewed);
+        return true;
     }
     @androidx.room.Transaction default void removeTransaction(Transaction value) {
         if (value.debtId != null && "Pago de deuda".equals(value.type)) addToDebt(value.debtId, value.amountCents, System.currentTimeMillis());
