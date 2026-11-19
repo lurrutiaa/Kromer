@@ -1,26 +1,27 @@
-# Respaldos de Kromer
+# API de respaldos
 
-La app funciona sin cuenta. La cuenta solo permite subir y restaurar respaldos cifrados.
-La contraseña de acceso se almacena como hash Argon2id en PostgreSQL. Esa misma
-contraseña cifra los respaldos en el teléfono con AES-256-GCM antes de enviarlos;
-la app conserva una copia protegida con Android Keystore durante la sesión. El
-servidor recibe la contraseña al iniciar sesión, aunque no la guarda en texto claro.
+Este directorio contiene la API de respaldos de Kromer y su base de datos PostgreSQL. La aplicación Android funciona sin este servicio; se necesita una cuenta únicamente para guardar o restaurar respaldos remotos.
 
-## Despliegue en Oracle Cloud
+## Componentes
 
-1. Mantener TCP 80/443 abiertos para el Caddy existente. No abrir 5432 ni 8391 al exterior.
-2. Instalar Docker Engine y Compose en el servidor.
-3. Copiar `server/` al servidor, duplicar `.env.example` como `.env` y configurar `KROMER_DOMAIN` y una contraseña aleatoria larga para PostgreSQL.
-4. Ejecutar `docker compose up -d --build` en `server/`. La API solo escuchará en `127.0.0.1:8391`.
-5. Añadir el bloque de IP de `Caddyfile` al Caddy existente y recargarlo después de validar su configuración. El perfil `shortlived` de Let's Encrypt emite certificados IP de 160 horas; Caddy los renueva automáticamente. El bloque global `default_sni` sirve el certificado IP a clientes que no envían SNI para direcciones IP.
-6. En Ajustes > Perfil de la app, crear una cuenta y luego crear el primer respaldo. La APK lleva `https://159.54.144.45` configurado internamente.
+- `api/`: servicio FastAPI para registro, inicio de sesión y almacenamiento de respaldos cifrados.
+- `docker-compose.yml`: API y PostgreSQL con almacenamiento persistente.
+- `Caddyfile`: ejemplo de proxy inverso con HTTPS. Antes de usarlo en otro entorno, sustituir sus valores específicos del despliegue.
 
-`postgres:18.7` es la versión estable disponible como imagen oficial al preparar este despliegue. PostgreSQL 19 se anunció el 19 de noviembre de 2026, pero su imagen oficial aún figuraba como candidata (`19rc2`). Actualizar el contenedor principal de PostgreSQL requiere una migración de versión mayor; no cambiar solo la etiqueta de imagen con datos existentes.
+Las contraseñas de las cuentas se almacenan como hashes Argon2id. La aplicación cifra cada respaldo con AES-256-GCM antes de enviarlo; la API almacena el archivo cifrado. El secreto de respaldo y la sesión se protegen en el teléfono con Android Keystore.
+
+## Despliegue
+
+1. Instalar Docker Engine y Docker Compose en el servidor.
+2. Copiar `server/` al servidor y crear un archivo `.env` a partir de `.env.example` con una contraseña aleatoria para PostgreSQL. No subir `.env` al repositorio.
+3. Desde `server/`, ejecutar `docker compose up -d --build`.
+4. Configurar un proxy inverso HTTPS hacia la API, adaptar el cliente Android a la dirección del servicio y verificar la conectividad antes de usar respaldos.
+
+La API se publica solo en la interfaz local del servidor y PostgreSQL permanece en la red privada de Compose. No es necesario exponer el puerto de la base de datos a Internet.
 
 ## Operación
 
-- La base de datos usa un volumen Docker persistente. Hacer copias de ese volumen o `pg_dump` periódicamente: los respaldos de los usuarios también necesitan respaldo del servidor.
-- Cada usuario conserva sus 20 respaldos más recientes. Cada archivo cifrado puede ocupar hasta 25 MB.
-- La API se publica solo en el loopback del servidor; PostgreSQL permanece en la red interna de Compose. El Caddy que ya usa el servidor sirve la ruta HTTPS pública.
-- El token de sesión se cifra en el teléfono con Android Keystore. Cerrar sesión lo elimina localmente.
-- La contraseña de la cuenta también abre los respaldos nuevos. Los respaldos antiguos que usaron una contraseña distinta la pedirán al intentar restaurarlos.
+- El volumen de PostgreSQL es persistente. Programar copias de la base de datos o del volumen: los respaldos guardados por la aplicación también dependen de este almacenamiento.
+- El servidor conserva los 20 respaldos más recientes de cada cuenta. Cada archivo cifrado puede ocupar hasta 25 MB.
+- Una actualización mayor de PostgreSQL requiere una migración de datos; cambiar solo la etiqueta de la imagen no migra el volumen existente.
+- Al cerrar sesión, el token y el secreto de respaldo se eliminan del almacenamiento local de la aplicación. Un respaldo creado con una contraseña anterior puede requerir esa contraseña al restaurarse.
