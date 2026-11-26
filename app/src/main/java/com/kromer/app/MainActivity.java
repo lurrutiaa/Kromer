@@ -94,6 +94,7 @@ public class MainActivity extends AppCompatActivity {
     private ImageView navBlur;
     private Bitmap navBitmap;
     private long lastNavCapture;
+    private boolean navRefreshPending;
     private ScrollView scroll;
     private List<Transaction> transactions = new ArrayList<>();
     private List<Debt> debts = new ArrayList<>();
@@ -461,7 +462,9 @@ public class MainActivity extends AppCompatActivity {
             screen=target;render();scroll.scrollTo(0,0);
             header.setTranslationY(height);scroll.setTranslationY(height);
             header.animate().translationY(0).setDuration(300).start();
-            scroll.animate().translationY(0).setDuration(300).withEndAction(()->navigationAnimating=false).start();
+            scroll.animate().translationY(0).setDuration(300).withEndAction(()->{
+                navigationAnimating=false;scheduleNavBackdropRefresh();
+            }).start();
         }else{
             boolean closingSheet=screen.equals("add");
             float out=closingSheet?height:(direction>=0?-width:width);
@@ -472,7 +475,9 @@ public class MainActivity extends AppCompatActivity {
                 header.setTranslationX(incoming);scroll.setTranslationX(incoming);
                 header.setTranslationY(0);scroll.setTranslationY(0);
                 header.animate().translationX(0).setDuration(closingSheet?0:200).start();
-                scroll.animate().translationX(0).setDuration(closingSheet?0:200).withEndAction(()->navigationAnimating=false).start();
+                scroll.animate().translationX(0).setDuration(closingSheet?0:200).withEndAction(()->{
+                    navigationAnimating=false;scheduleNavBackdropRefresh();
+                }).start();
             }).start();
         }
     }
@@ -482,7 +487,7 @@ public class MainActivity extends AppCompatActivity {
         header();
         switch(screen){case "home":dashboard();break;case "accounts":accountsScreen();break;case "transactions":movements();break;case "products":case "debts":debtScreen();break;case "add":addScreen();break;default:settings();}
         bottomNav();
-        navHost.post(this::updateNavBackdrop);
+        scheduleNavBackdropRefresh();
     }
     private void header(){
         ViewGroup.LayoutParams params=header.getLayoutParams();
@@ -549,8 +554,24 @@ public class MainActivity extends AppCompatActivity {
         cell.setContentDescription(label);cell.setFocusable(true);cell.setOnClickListener(v->navigate(target));
         nav.addView(cell,new LinearLayout.LayoutParams(0,-1,1));
     }
+    private void scheduleNavBackdropRefresh(){
+        if(navHost.getVisibility()!=View.VISIBLE||navRefreshPending)return;
+        navRefreshPending=true;
+        content.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener(){
+            @Override public boolean onPreDraw(){
+                content.getViewTreeObserver().removeOnPreDrawListener(this);
+                navRefreshPending=false;
+                if(!navigationAnimating){
+                    lastNavCapture=0;
+                    updateNavBackdrop();
+                }
+                return true;
+            }
+        });
+        content.invalidate();
+    }
     private void updateNavBackdrop(){
-        if(navHost.getVisibility()!=View.VISIBLE||navBlur.getWidth()==0||scroll.getHeight()==0)return;
+        if(navigationAnimating||navHost.getVisibility()!=View.VISIBLE||navBlur.getWidth()==0||scroll.getHeight()==0)return;
         long now=SystemClock.uptimeMillis();if(now-lastNavCapture<32)return;lastNavCapture=now;
         int width=Math.max(1,navBlur.getWidth()/2),height=Math.max(1,navBlur.getHeight()/2);
         if(navBitmap==null||navBitmap.getWidth()!=width||navBitmap.getHeight()!=height){
