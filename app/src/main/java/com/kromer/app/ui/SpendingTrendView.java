@@ -2,6 +2,7 @@ package com.kromer.app.ui;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -41,7 +42,12 @@ public class SpendingTrendView extends View {
         float density=getResources().getDisplayMetrics().density;
         float left=12*density,right=getWidth()-12*density,top=15*density,bottom=getHeight()-30*density;
         paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1*density);paint.setColor(palette.chartGrid);
-        for(int i=0;i<3;i++){float y=top+(bottom-top)*i/2f;canvas.drawLine(left,y,right,y,paint);}
+        for(int i=0;i<3;i++){
+            float y=top+(bottom-top)*i/2f;
+            paint.setPathEffect(i<2?new DashPathEffect(new float[]{3*density,4*density},0):null);
+            canvas.drawLine(left,y,right,y,paint);
+        }
+        paint.setPathEffect(null);
         if(values.length>0&&maximum>0){
             float[] xs=new float[values.length],ys=new float[values.length];
             for(int i=0;i<values.length;i++){
@@ -54,6 +60,11 @@ public class SpendingTrendView extends View {
             canvas.drawPath(area,paint);paint.setShader(null);
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(3*density);paint.setColor(palette.chartLine);
             canvas.drawPath(line,paint);
+            int peakIndex=0;for(int i=1;i<values.length;i++)if(values[i]>values[peakIndex])peakIndex=i;
+            paint.setStyle(Paint.Style.FILL);paint.setColor(palette.card);
+            canvas.drawCircle(xs[peakIndex],ys[peakIndex],5*density,paint);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2*density);paint.setColor(palette.chartLine);
+            canvas.drawCircle(xs[peakIndex],ys[peakIndex],5*density,paint);
         }else{
             paint.setStyle(Paint.Style.FILL);paint.setColor(palette.muted);paint.setTextAlign(Paint.Align.CENTER);
             paint.setTextSize(13*density);canvas.drawText(emptyText,getWidth()/2f,(top+bottom)/2f,paint);

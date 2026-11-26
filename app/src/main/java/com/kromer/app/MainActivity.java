@@ -494,6 +494,21 @@ public class MainActivity extends AppCompatActivity {
         }
         String title=screen.equals("home")?"Inicio":screen.equals("add")?"Nueva transacción":screen.equals("accounts")?"Cuentas":screen.equals("transactions")?"Movimientos":screen.equals("products")||screen.equals("debts")?"Productos":"Ajustes";
         TextView label=text(title,20,WHITE,true);header.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+        if(screen.equals("home")){
+            String periodLabel;
+            if("custom".equals(homePeriod)){
+                DateTimeFormatter date=DateTimeFormatter.ofPattern("d MMM yy",spanish);
+                periodLabel=homeRangeFrom.format(date)+" – "+homeRangeTo.format(date);
+            }else{
+                YearMonth shown="previous".equals(homePeriod)?YearMonth.now().minusMonths(1):YearMonth.now();
+                periodLabel=shown.format(DateTimeFormatter.ofPattern("MMM yyyy",spanish));
+                periodLabel=Character.toUpperCase(periodLabel.charAt(0))+periodLabel.substring(1);
+            }
+            TextView period=text(periodLabel,11,MUTED,true);
+            period.setSingleLine(true);period.setMaxWidth(dp(220));
+            period.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            header.addView(period);
+        }
         if(screen.equals("products")||screen.equals("debts")){
             TextView payment=text("+ Pagar tarjeta",12,palette.secondary,true);
             payment.setPadding(dp(8),dp(10),0,dp(10));
@@ -764,10 +779,13 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout trendCard=card(content,CARD,BORDER);
         LinearLayout trendHeading=row();
         trendHeading.addView(text("Tendencia de gastos",19,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
-        TextView period=text(displayPeriod(),11,palette.secondary,true);
-        period.setMaxWidth(dp(145));period.setGravity(Gravity.RIGHT);
-        period.setPadding(dp(8),dp(5),dp(8),dp(5));period.setBackground(shape(palette.soft,0,20));
-        trendHeading.addView(period);add(trendCard,trendHeading);gap(trendCard,12);
+        long peak=0;for(long value:trendValues)peak=Math.max(peak,value);
+        if(peak>0){
+            TextView peakBadge=text("Pico: "+moneyCompact(peak),11,palette.secondary,true);
+            peakBadge.setPadding(dp(8),dp(5),dp(8),dp(5));
+            peakBadge.setBackground(shape(palette.soft,0,20));trendHeading.addView(peakBadge);
+        }
+        add(trendCard,trendHeading);gap(trendCard,12);
         SpendingTrendView trend=new SpendingTrendView(this);
         DateTimeFormatter tick=DateTimeFormatter.ofPattern(monthlyBuckets?"MMM yy":"d MMM",spanish);
         LocalDate middle=monthlyBuckets?YearMonth.from(from).plusMonths(bucketCount/2).atDay(1):from.plusDays(bucketCount/2);
@@ -1198,6 +1216,8 @@ public class MainActivity extends AppCompatActivity {
     private void debtCard(Debt d){
         LinearLayout c=card(content,CARD,BORDER);
         if(d.kind.equals("Tarjeta")){
+            c.setPadding(dp(14),dp(14),dp(14),dp(14));
+            c.setBackground(shape(CARD,palette.heroBorder,20));
             LinearLayout summary=row();LinearLayout imageBox=column();cardFace(imageBox,d,80);
             summary.addView(imageBox,new LinearLayout.LayoutParams(dp(126),dp(80)));
             LinearLayout figures=column();
@@ -1209,8 +1229,17 @@ public class MainActivity extends AppCompatActivity {
             add(figures,text(percent(d.annualInterestRateBps),14,WHITE,true));
             LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(0,-2,1);fp.leftMargin=dp(14);summary.addView(figures,fp);
             add(c,summary);
-            if(d.cutDay>0){line(c);CardBilling.Cycle cycle=CardBilling.nextCycle(d.cutDay,LocalDate.now());
-                add(c,text("Fecha límite de pago: "+cycle.dueDate.format(DateTimeFormatter.ofPattern("d MMM yyyy",spanish)),12,MUTED,false));}
+            if(d.cutDay>0){
+                line(c);LocalDate today=LocalDate.now();
+                CardBilling.Cycle cycle=CardBilling.nextCycle(d.cutDay,today);
+                String cut=CardBilling.nextCutDate(d.cutDay,today)
+                    .format(DateTimeFormatter.ofPattern("d MMM yyyy",spanish));
+                String due=cycle.dueDate.format(DateTimeFormatter.ofPattern("d MMM yyyy",spanish));
+                LinearLayout dates=row();
+                dates.addView(text("Corte: "+cut,11,MUTED,false),new LinearLayout.LayoutParams(0,-2,1));
+                dates.addView(text("Pago límite: "+due,11,palette.secondary,true));
+                add(c,dates);
+            }
             c.setContentDescription(debtLabel(d)+", saldo "+money(d.openingBalanceCents)
                 +", comprometido "+money(d.committedPaymentCents)+", interés anual "+percent(d.annualInterestRateBps));
             c.setOnClickListener(v->cardDetails(d));
@@ -1430,47 +1459,52 @@ public class MainActivity extends AppCompatActivity {
     }
     private void debtStrategies(){
         LinearLayout plan=card(content,CARD,BORDER);
-        add(plan,text("Estrategias de liquidación",19,WHITE,true));gap(plan,15);
-        LinearLayout choices=row();
+        plan.setPadding(dp(16),dp(16),dp(16),dp(16));
+        add(plan,text("Estrategias de liquidación",17,WHITE,true));gap(plan,2);
+        String detail=debtStrategy==DebtPlanning.AVALANCHE?"Avalancha: mayor tasa de interés anual primero":
+            debtStrategy==DebtPlanning.SNOWBALL?"Bola de nieve: menor saldo primero":"Liberar cuota: deudas que terminan antes";
+        add(plan,text(detail,12,MUTED,false));gap(plan,12);
+        LinearLayout choices=row();choices.setPadding(dp(4),dp(4),dp(4),dp(4));
+        choices.setBackground(shape(palette.surfaceHigh,BORDER,12));
         String[] strategyNames={"Avalancha","Bola de nieve","Liberar cuota"};
         for(int i=0;i<strategyNames.length;i++){
-            int selected=i;TextView choice=button(strategyNames[i],debtStrategy==i?palette.selected:palette.surfaceHigh,
-                debtStrategy==i?palette.secondary:WHITE,
+            int selected=i;TextView choice=button(strategyNames[i],debtStrategy==i?palette.accent:palette.surfaceHigh,
+                debtStrategy==i?palette.accentText:MUTED,
                 ()->{debtStrategy=selected;render();});
-            choice.setTextSize(11);choice.setPadding(dp(4),dp(13),dp(4),dp(13));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(i>0)lp.leftMargin=dp(5);
+            choice.setTextSize(11);choice.setSingleLine(true);choice.setPadding(dp(3),dp(9),dp(3),dp(9));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(i>0)lp.leftMargin=dp(3);
             choices.addView(choice,lp);
         }
         add(plan,choices);gap(plan,12);
-        LinearLayout targets=row();for(int target:new int[]{6,12,24}){
-            TextView option=button(target+" meses",debtTargetMonths==target?palette.selected:palette.surfaceHigh,
-                debtTargetMonths==target?palette.secondary:WHITE,()->{debtTargetMonths=target;render();});
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=dp(6);targets.addView(option,lp);
+        LinearLayout targets=row();targets.setPadding(dp(4),dp(4),dp(4),dp(4));
+        targets.setBackground(shape(palette.surfaceHigh,BORDER,12));
+        for(int target:new int[]{6,12,24}){
+            TextView option=button(target+" meses",debtTargetMonths==target?palette.accent:palette.surfaceHigh,
+                debtTargetMonths==target?palette.accentText:MUTED,()->{debtTargetMonths=target;render();});
+            option.setTextSize(11);option.setPadding(dp(4),dp(9),dp(4),dp(9));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=dp(3);targets.addView(option,lp);
         }
         add(plan,targets);gap(plan,12);
-        String detail=debtStrategy==DebtPlanning.AVALANCHE?"Avalancha: mayor interés primero":
-            debtStrategy==DebtPlanning.SNOWBALL?"Bola de nieve: menor saldo primero":"Liberar cuota: deudas que terminan antes";
-        add(plan,text(detail,12,MUTED,false));gap(plan,14);
         long salaryCap=settings.monthlySalaryCents()>0?settings.monthlyDebtCapCents():Long.MAX_VALUE;
         DebtPlanning.Plan suggestion=DebtPlanning.plan(debts,debtStrategy,debtTargetMonths,salaryCap);
         if(salaryCap==Long.MAX_VALUE){
-            add(plan,text("Configura tu salario en Ajustes para aplicar el límite del 50%.",12,MUTED,false));gap(plan,10);
-        }else{
-            add(plan,text("Máximo mensual: "+money(salaryCap)+" (50% de tu salario).",12,MUTED,false));gap(plan,10);
-            if(!suggestion.affordable){
-                add(plan,text("El 50% del salario no cubre las cuotas y reservas estimadas. Revisa los mínimos del banco.",13,RED,true));gap(plan,10);
-            }else if(suggestion.salaryLimitReached){
-                add(plan,text("Este plazo requiere más del 50%. Se muestra el plan dentro de tu límite.",13,YELLOW,true));gap(plan,10);
-            }
+            add(plan,text("Configura tu salario en Ajustes para aplicar el límite del 50%.",12,MUTED,false));gap(plan,12);
+        }else if(!suggestion.affordable||suggestion.salaryLimitReached){
+            LinearLayout warning=column();warning.setPadding(dp(12),dp(10),dp(12),dp(10));
+            warning.setBackground(shape(palette.alert,palette.alertBorder,12));
+            String message=!suggestion.affordable
+                ?"⚠ El 50% de tu salario no cubre los pagos mínimos estimados. Revisa los importes con tu banco."
+                :"⚠ Este plazo requiere más del 50% de tu salario ("+money(salaryCap)+"). Se muestra el plan dentro de tu límite.";
+            add(warning,text(message,12,YELLOW,true));add(plan,warning);gap(plan,12);
         }
         long total=0;for(Debt item:debts)if(item.openingBalanceCents>0)total+=item.openingBalanceCents;
-        LinearLayout stats=row();LinearLayout totalBox=miniCard("Deuda total",money(total),WHITE);
-        LinearLayout monthlyBox=miniCard("Sugerido al mes",money(suggestion.monthlyTotalCents),palette.secondary);
+        LinearLayout stats=row();LinearLayout totalBox=planMetric("Deuda total",money(total),WHITE);
+        LinearLayout monthlyBox=planMetric("Sugerido al mes",money(suggestion.monthlyTotalCents),palette.secondary);
         stats.addView(totalBox,new LinearLayout.LayoutParams(0,-2,1));
         LinearLayout.LayoutParams ml=new LinearLayout.LayoutParams(0,-2,1);ml.leftMargin=dp(8);stats.addView(monthlyBox,ml);
-        add(plan,stats);gap(plan,16);
+        add(plan,stats);gap(plan,12);
         if(!suggestion.payments.isEmpty()&&suggestion.monthsToDebtFree>0){
-            add(plan,text("Tiempo estimado: "+suggestion.monthsToDebtFree+" meses · Intereses: "+money(suggestion.estimatedInterestCents),13,palette.secondary,true));gap(plan,13);
+            add(plan,text("Tiempo estimado: "+suggestion.monthsToDebtFree+" meses · Intereses est.: "+money(suggestion.estimatedInterestCents),12,palette.secondary,true));gap(plan,12);
         }
         if(!suggestion.payments.isEmpty()&&suggestion.monthsToDebtFree==0){
             add(plan,text("Con este límite no se pueden liquidar todas las deudas en 50 años. Revisa importes y tasas antes de comprometer pagos.",12,RED,true));gap(plan,10);
@@ -1484,12 +1518,20 @@ public class MainActivity extends AppCompatActivity {
         if(suggestion.payments.size()==1){add(plan,text("Solo hay una deuda activa: las tres estrategias coinciden hasta que registres otra.",12,MUTED,false));gap(plan,8);}
         for(int i=0;i<suggestion.payments.size();i++){
             DebtPlanning.PaymentSuggestion payment=suggestion.payments.get(i);Debt d=payment.debt;
-            LinearLayout item=card(plan,i==0?palette.selected:palette.surfaceLow,BORDER);
-            LinearLayout paymentLine=row();paymentLine.addView(text("#"+(i+1)+"  "+debtLabel(d),14,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
-            paymentLine.addView(text(money(payment.amountCents),14,palette.secondary,true));add(item,paymentLine);gap(item,4);
+            LinearLayout item=column();item.setPadding(dp(12),dp(10),dp(12),dp(10));
+            item.setBackground(shape(palette.surfaceHigh,BORDER,12));
+            LinearLayout.LayoutParams itemLp=new LinearLayout.LayoutParams(-1,-2);itemLp.bottomMargin=dp(8);plan.addView(item,itemLp);
+            LinearLayout paymentLine=row();paymentLine.addView(text("#"+(i+1)+" "+debtLabel(d),13,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
+            paymentLine.addView(text(money(payment.amountCents),13,palette.secondary,true));add(item,paymentLine);gap(item,2);
             add(item,text("Saldo "+money(d.openingBalanceCents)+" · "+percent(d.annualInterestRateBps)+" anual",11,MUTED,false));
         }
-        gap(plan,8);add(plan,text("Estimación; confirma pagos mínimos, tasa y cargos con el banco.",11,MUTED,false));
+        gap(plan,2);add(plan,text("Estimación; confirma pagos mínimos, tasa y cargos con el banco.",11,MUTED,false));
+    }
+    private LinearLayout planMetric(String label,String value,int color){
+        LinearLayout metric=column();metric.setPadding(dp(12),dp(10),dp(12),dp(10));
+        metric.setBackground(shape(palette.surfaceLow,BORDER,12));
+        add(metric,text(label,11,MUTED,false));gap(metric,3);
+        add(metric,text(value,16,color,true));return metric;
     }
     private void newCard(){cardEditor(null);}
     private EditText cardInput(LinearLayout form,String label,String hint,boolean number,String initial){
