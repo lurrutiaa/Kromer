@@ -8,6 +8,7 @@ public final class UiPalette {
     public final boolean dark;
     public final int background, card, border, text, muted, green, red, yellow;
     public final int surfaceLow, surfaceHigh, dialog, dialogBorder, selected, accent, accentText;
+    public final int secondary, soft, heroStart, heroEnd, heroBorder, heroInner;
     public final int alert, alertBorder, alertButton, alertText, navBlur, navTint, navBorder;
     public final int chartGrid, chartLine, chartFillTop, chartFillBottom, chartRing;
     public final int[] chartColors;
@@ -16,77 +17,57 @@ public final class UiPalette {
         dark=(context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
         String theme=context.getSharedPreferences("kromer_settings",Context.MODE_PRIVATE)
             .getString("theme_palette","default");
-        int[] custom=customColors(theme,dark);
-        if(custom!=null){
-            background=custom[0];card=custom[1];border=custom[2];text=custom[3];muted=custom[4];green=custom[5];
-            red=dark?0xFFF43F5E:0xFFC93450;yellow=dark?0xFFFACC15:0xFF8B5E00;
-            surfaceLow=custom[6];surfaceHigh=custom[7];dialog=custom[8];dialogBorder=custom[9];
-            selected=custom[10];accent=custom[11];accentText=custom[12];
-            alert=dark?0xFF211B08:0xFFFFF7E3;alertBorder=dark?0xFF6C590A:0xFFEBD39D;
-            alertButton=dark?0xFFFACC15:0xFFF3C94C;alertText=dark?0xFFFAFAFA:0xFF473914;
-            navBlur=custom[13];navTint=dark?0x661B1C20:0x80F9FBFA;
-            navBorder=dark?0x55FFFFFF:0x88D5DCDA;
-            chartGrid=custom[14];chartLine=custom[15];
-            chartFillTop=(chartLine&0x00FFFFFF)|0x55000000;chartFillBottom=chartLine&0x00FFFFFF;
-            chartRing=custom[16];
-            chartColors=new int[]{custom[17],dark?0xFFFB7185:0xFFE11D48,custom[18],custom[19],custom[20],custom[21]};
-            return;
-        }
-        background=dark?0xFF09090B:0xFFF6F8F7;
-        card=dark?0xFF18181B:0xFFFFFFFF;
-        border=dark?0xFF303035:0xFFDDE4E2;
-        text=dark?0xFFFAFAFA:0xFF17211F;
-        muted=dark?0xFFA1A1AA:0xFF64716E;
-        green=dark?0xFF10B981:0xFF087A5A;
-        red=dark?0xFFF43F5E:0xFFC93450;
-        yellow=dark?0xFFFACC15:0xFF8B5E00;
-        surfaceLow=dark?0xFF101012:0xFFF3F6F5;
-        surfaceHigh=dark?0xFF242428:0xFFE9EFED;
-        dialog=dark?0xFF212226:0xFFFFFFFF;
-        dialogBorder=dark?0xFF3C3D43:0xFFD7E0DD;
-        selected=dark?0xFF124C3D:0xFFDDF2E9;
-        accent=dark?0xFF0D8D68:0xFFBEE8D7;
-        accentText=dark?0xFFFFFFFF:0xFF09553F;
+        // Background, card, elevated, border, accent, accent foreground, secondary,
+        // primary text, muted text, hero start/end, hero border, hero inner.
+        int[] colors=colors(theme,dark);
+        background=colors[0];card=colors[1];surfaceHigh=colors[2];border=colors[3];
+        accent=colors[4];accentText=colors[5];secondary=colors[6];
+        text=colors[7];muted=colors[8];heroStart=colors[9];heroEnd=colors[10];
+        heroBorder=colors[11];heroInner=colors[12];
+        surfaceLow=surfaceHigh;dialog=card;dialogBorder=border;
+        soft=(secondary & 0x00FFFFFF) | (dark?0x30000000:0x20000000);
+        selected=soft;
+        green=dark?0xFF10B981:0xFF059669;
+        red=dark?0xFFFB7185:0xFFE11D48;
+        yellow=dark?0xFFFBBF24:0xFFD97706;
         alert=dark?0xFF211B08:0xFFFFF7E3;
         alertBorder=dark?0xFF6C590A:0xFFEBD39D;
-        alertButton=dark?0xFFFACC15:0xFFF3C94C;
+        alertButton=dark?0xFFFBBF24:0xFFF3C94C;
         alertText=dark?0xFFFAFAFA:0xFF473914;
-        navBlur=dark?0xFF17181B:0xFFF1F5F3;
-        navTint=dark?0x661B1C20:0x80F9FBFA;
-        navBorder=dark?0x55FFFFFF:0x88D5DCDA;
-        chartGrid=dark?0xFF36373B:0xFFD9E2DF;
-        chartLine=dark?0xFF818CF8:0xFF6366F1;
-        chartFillTop=dark?0x596366F1:0x334F46E5;
-        chartFillBottom=dark?0x006366F1:0x004F46E5;
-        chartRing=dark?0xFF35363B:0xFFE1E8E5;
-        chartColors=dark?new int[]{0xFF818CF8,0xFFFB7185,0xFF22D3EE,0xFFFBBF24,0xFFC084FC,0xFF94A3B8}
-            :new int[]{0xFF4F46E5,0xFFE11D48,0xFF0891B2,0xFFD97706,0xFF9333EA,0xFF475569};
+        navBlur=card;navTint=(card & 0x00FFFFFF) | (dark?0x66000000:0x80000000);
+        navBorder=border;
+        chartGrid=border;chartLine=secondary;
+        chartFillTop=(secondary & 0x00FFFFFF) | 0x55000000;
+        chartFillBottom=secondary & 0x00FFFFFF;
+        chartRing=surfaceHigh;
+        chartColors=new int[]{secondary,red,0xFF06B6D4,0xFFF59E0B,0xFF8B5CF6,muted};
     }
-    private static int[] customColors(String theme,boolean dark){
+
+    private static int[] colors(String theme,boolean dark){
         if("ice".equals(theme))return dark?new int[]{
-            0xFF071722,0xFF112B3A,0xFF2D4B5C,0xFFF3FAFD,0xFFA8C0CC,0xFF37C9BA,
-            0xFF0D2230,0xFF214253,0xFF193342,0xFF3D6171,0xFF164D5B,0xFF087D9A,0xFFFFFFFF,
-            0xFF142B3A,0xFF365869,0xFF58C1EC,0xFF2E4A59,
-            0xFF58C1EC,0xFF60D5DF,0xFFF4C56B,0xFFB2A4F5,0xFF9FB8C6
+            0xFF0B1217,0xFF13202A,0xFF1B2D3B,0xFF233A4B,0xFF38BDF8,0xFF081219,
+            0xFF0EA5E9,0xFFF1F5F9,0xFF94A8B8,0xFF132A3A,0xFF0F1A22,0xFF1E4763,0x7A0B1217
         }:new int[]{
-            0xFFEAF3F8,0xFFFFFFFF,0xFFC8DCE8,0xFF173147,0xFF617A8D,0xFF087F78,
-            0xFFE9F4FA,0xFFDDEBF4,0xFFFFFFFF,0xFFC2D7E5,0xFFDCEEFF,0xFFB9DCF2,0xFF174F72,
-            0xFFE5F0F7,0xFFC5D9E5,0xFF2D88C9,0xFFDCE8F0,
-            0xFF357AB8,0xFF299CB1,0xFFD88734,0xFF8A76C8,0xFF475569
+            0xFFEFF5F9,0xFFFFFFFF,0xFFE3EDF5,0xFFCFE0EC,0xFF0284C7,0xFFFFFFFF,
+            0xFF0369A1,0xFF0F172A,0xFF4E6375,0xFFFFFFFF,0xFFE6F4FE,0xFFBAE0FA,0xD1FFFFFF
         };
         if("pixies".equals(theme))return dark?new int[]{
-            0xFF120D19,0xFF241B2E,0xFF493A55,0xFFFAF7FD,0xFFB9ADCA,0xFF66D8B1,
-            0xFF1B1524,0xFF3B2D49,0xFF2C2237,0xFF5B486A,0xFF3B2B53,0xFF8053C7,0xFFFFFFFF,
-            0xFF251C30,0xFF514260,0xFFBE9BF6,0xFF483C53,
-            0xFFBE9BF6,0xFF64C8DE,0xFFF6C56A,0xFFD2A4FA,0xFFAA9FB8
+            0xFF0E1117,0xFF161B24,0xFF1F2633,0xFF2A3344,0xFF6376B0,0xFFFFFFFF,
+            0xFF7F93CF,0xFFF1F4F9,0xFFA4B0C6,0xFF1B2334,0xFF131720,0xFF313F5C,0x800E1117
         }:new int[]{
-            0xFFFEFBFF,0xFFFFFFFF,0xFFC5C5D1,0xFF1A1B20,0xFF626370,0xFF087A5A,
-            0xFFF7F5FA,0xFFE8E6EF,0xFFFFFFFF,0xFFC5C5D1,0xFFDCE2FC,0xFF354571,0xFFFFFFFF,
-            0xFFFAF9FC,0xFFC5C5D1,0xFF52649A,0xFFE8E6EF,
-            0xFF52649A,0xFF7484A7,0xFFAA795E,0xFF8D78AC,0xFF626370
+            0xFFF3F5F9,0xFFFFFFFF,0xFFE8ECF4,0xFFD8DFEC,0xFF36436F,0xFFFFFFFF,
+            0xFF4C5E99,0xFF141926,0xFF525D75,0xFFFFFFFF,0xFFEAEEF7,0xFFC4CFE6,0xD6FFFFFF
         };
-        return null;
+        // Kromer uses only the Carbon & Amber variant from the reference.
+        return dark?new int[]{
+            0xFF0B0B0D,0xFF141417,0xFF1E1E23,0xFF2A2A32,0xFFF4F4F5,0xFF09090B,
+            0xFFF59E0B,0xFFFAFAFA,0xFF9E9EA9,0xFF1E1A14,0xFF131316,0xFF3B3120,0x8C0B0B0D
+        }:new int[]{
+            0xFFF6F6F7,0xFFFFFFFF,0xFFEFEFF2,0xFFE2E2E7,0xFF18181B,0xFFFFFFFF,
+            0xFFD97706,0xFF111113,0xFF5C5C66,0xFFFFFFFF,0xFFF7F2E9,0xFFE7D6B8,0xD9FFFFFF
+        };
     }
+
     public int chartColor(String category,boolean[] used){
         String name=category.toLowerCase(Locale.ROOT);
         int preferred;
