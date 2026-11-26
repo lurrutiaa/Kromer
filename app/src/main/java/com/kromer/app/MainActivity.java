@@ -1485,27 +1485,13 @@ public class MainActivity extends AppCompatActivity {
         String detail=debtStrategy==DebtPlanning.AVALANCHE?"Avalancha: mayor tasa de interés anual primero":
             debtStrategy==DebtPlanning.SNOWBALL?"Bola de nieve: menor saldo primero":"Liberar cuota: deudas que terminan antes";
         add(plan,text(detail,12,MUTED,false));gap(plan,12);
-        LinearLayout choices=row();choices.setPadding(dp(4),dp(4),dp(4),dp(4));
-        choices.setBackground(shape(palette.surfaceHigh,BORDER,12));
         String[] strategyNames={"Avalancha","Bola de nieve","Liberar cuota"};
-        for(int i=0;i<strategyNames.length;i++){
-            int selected=i;TextView choice=button(strategyNames[i],debtStrategy==i?palette.accent:palette.surfaceHigh,
-                debtStrategy==i?palette.accentText:MUTED,
-                ()->{debtStrategy=selected;render();});
-            choice.setTextSize(11);choice.setSingleLine(true);choice.setPadding(dp(3),dp(9),dp(3),dp(9));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(i>0)lp.leftMargin=dp(3);
-            choices.addView(choice,lp);
-        }
-        add(plan,choices);gap(plan,12);
-        LinearLayout targets=row();targets.setPadding(dp(4),dp(4),dp(4),dp(4));
-        targets.setBackground(shape(palette.surfaceHigh,BORDER,12));
-        for(int target:new int[]{6,12,24}){
-            TextView option=button(target+" meses",debtTargetMonths==target?palette.accent:palette.surfaceHigh,
-                debtTargetMonths==target?palette.accentText:MUTED,()->{debtTargetMonths=target;render();});
-            option.setTextSize(11);option.setPadding(dp(4),dp(9),dp(4),dp(9));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=dp(3);targets.addView(option,lp);
-        }
-        add(plan,targets);gap(plan,12);
+        animatedSelector(plan,new String[]{"0","1","2"},strategyNames,String.valueOf(debtStrategy),
+            value->{debtStrategy=Integer.parseInt(value);render();},44,true);
+        gap(plan,12);
+        animatedSelector(plan,new String[]{"6","12","24"},new String[]{"6 meses","12 meses","24 meses"},
+            String.valueOf(debtTargetMonths),value->{debtTargetMonths=Integer.parseInt(value);render();},44,true);
+        gap(plan,12);
         long salaryCap=settings.monthlySalaryCents()>0?settings.monthlyDebtCapCents():Long.MAX_VALUE;
         DebtPlanning.Plan suggestion=DebtPlanning.plan(debts,debtStrategy,debtTargetMonths,salaryCap);
         if(salaryCap==Long.MAX_VALUE){
@@ -1701,8 +1687,8 @@ public class MainActivity extends AppCompatActivity {
         add(form,text("TIPO DE OPERACIÓN",11,MUTED,true));gap(form,8);
         LinearLayout types=row();for(String value:new String[]{"Gasto","Ingreso","Pago de deuda"}){
             TextView tab=button(value,formType.equals(value)?palette.accent:palette.surfaceHigh,formType.equals(value)?palette.accentText:MUTED,()->{captureForm();formType=value;formCategory=value.equals("Ingreso")?"Salario":settings.defaultExpenseCategory();formApplyLegalDeductions=value.equals("Ingreso");if(!value.equals("Pago de deuda"))formDebtId=null;render();});
-            tab.setTextSize(11);tab.setSingleLine(true);tab.setPadding(dp(5),dp(14),dp(5),dp(14));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);lp.rightMargin=dp(4);types.addView(tab,lp);
+            tab.setTextSize(11);tab.setSingleLine(true);tab.setPadding(dp(5),dp(8),dp(5),dp(8));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(42),1);lp.rightMargin=dp(4);types.addView(tab,lp);
         }add(form,types);gap(form,18);
         LinearLayout amount=card(form,CARD,BORDER);add(amount,text(formType.equals("Pago de deuda")?"PAGO REAL (USD)":"IMPORTE TOTAL",12,MUTED,true));gap(amount,10);
         amountInput=field("0.00",true);amountInput.setTextSize(32);amountInput.setText(formAmount);add(amount,amountInput);gap(amount,5);add(amount,text("USD · Introduce un importe positivo",12,MUTED,false));
@@ -2200,12 +2186,17 @@ public class MainActivity extends AppCompatActivity {
     }
     private void animatedSelector(LinearLayout parent,String[] values,String[] labels,String selectedValue,
                                   java.util.function.Consumer<String> onSelected){
+        animatedSelector(parent,values,labels,selectedValue,onSelected,56,false);
+    }
+    private void animatedSelector(LinearLayout parent,String[] values,String[] labels,String selectedValue,
+                                  java.util.function.Consumer<String> onSelected,int heightDp,boolean accentThumb){
         int selected=-1;for(int i=0;i<values.length;i++)if(values[i].equals(selectedValue)){selected=i;break;}
-        int activeText=palette.text;
+        int activeText=accentThumb?palette.accentText:palette.text;
         int inactiveText=palette.muted;
         FrameLayout track=new FrameLayout(this);track.setPadding(dp(5),dp(5),dp(5),dp(5));
         track.setBackground(shape(palette.surfaceLow,palette.border,14));
-        View thumb=new View(this);thumb.setBackground(shape(palette.surfaceHigh,palette.border,11));
+        View thumb=new View(this);thumb.setBackground(shape(accentThumb?palette.accent:palette.surfaceHigh,
+            accentThumb?0:palette.border,11));
         thumb.setElevation(dp(2));
         if(selected<0)thumb.setVisibility(View.INVISIBLE);
         track.addView(thumb,new FrameLayout.LayoutParams(1,-1));
@@ -2236,7 +2227,7 @@ public class MainActivity extends AppCompatActivity {
             FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)thumb.getLayoutParams();
             if(lp.width!=slot){lp.width=slot;thumb.setLayoutParams(lp);thumb.setTranslationX(Math.max(0,initialSelection)*slot);}
         });
-        parent.addView(track,new LinearLayout.LayoutParams(-1,dp(56)));
+        parent.addView(track,new LinearLayout.LayoutParams(-1,dp(heightDp)));
     }
     private String debtLabel(Debt d){return d.kind.equals("Tarjeta")&&d.alias!=null&&!d.alias.isEmpty()?d.alias:d.name;}
 }
