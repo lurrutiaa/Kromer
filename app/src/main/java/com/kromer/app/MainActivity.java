@@ -575,6 +575,7 @@ public class MainActivity extends AppCompatActivity {
         int width=getResources().getDisplayMetrics().widthPixels;
         int height=getResources().getDisplayMetrics().heightPixels;
         navigationAnimating=true;
+        animateGlassDuringTransition(target.equals("add")?300:360);
         if(target.equals("add")){
             screen=target;render();scroll.scrollTo(0,0);
             headerHost.setTranslationY(height);scroll.setTranslationY(height);
@@ -641,7 +642,8 @@ public class MainActivity extends AppCompatActivity {
         }
     }
     private void bottomNav(){
-        if(screen.equals("add")||imeVisible){navHost.setVisibility(View.GONE);return;}navHost.setVisibility(View.VISIBLE);
+        if(screen.equals("add")){navHost.setVisibility(View.GONE);return;}
+        navHost.setVisibility(imeVisible?View.GONE:View.VISIBLE);
         navItem(NavIconView.Symbol.HOME,"Inicio","home");navItem(NavIconView.Symbol.RECEIPT,"Cuentas","accounts");
         FrameLayout plus=new FrameLayout(this);
         plus.setContentDescription("Nueva transacción");plus.setClickable(true);plus.setFocusable(true);
@@ -689,14 +691,20 @@ public class MainActivity extends AppCompatActivity {
         });
         content.invalidate();
     }
+    private void animateGlassDuringTransition(long duration){
+        android.animation.ValueAnimator animation=android.animation.ValueAnimator.ofFloat(0f,1f);
+        animation.setDuration(duration);
+        animation.addUpdateListener(frame->updateGlassBackdrops());
+        animation.start();
+    }
     private void updateGlassBackdrops(){updateHeaderBackdrop();updateNavBackdrop();}
     private void updateHeaderBackdrop(){
-        if(navigationAnimating||headerHost.getVisibility()!=View.VISIBLE||headerBlur.getWidth()==0||scroll.getHeight()==0)return;
+        if(headerHost.getVisibility()!=View.VISIBLE||headerBlur.getWidth()==0||scroll.getHeight()==0)return;
         long now=SystemClock.uptimeMillis();if(now-lastHeaderCapture<32)return;lastHeaderCapture=now;
         headerBitmap=captureBackdrop(headerBlur,headerBitmap);
     }
     private void updateNavBackdrop(){
-        if(navigationAnimating||navHost.getVisibility()!=View.VISIBLE||navBlur.getWidth()==0||scroll.getHeight()==0)return;
+        if(navHost.getVisibility()!=View.VISIBLE||navBlur.getWidth()==0||scroll.getHeight()==0)return;
         long now=SystemClock.uptimeMillis();if(now-lastNavCapture<32)return;lastNavCapture=now;
         navBitmap=captureBackdrop(navBlur,navBitmap);
     }
@@ -826,7 +834,14 @@ public class MainActivity extends AppCompatActivity {
         heading.addView(button("‹",CARD,WHITE,()->{displayed[0]=displayed[0].minusMonths(1);selected[0]=displayed[0].atDay(Math.min(selected[0].getDayOfMonth(),displayed[0].lengthOfMonth()));redraw[0].run();}),new LinearLayout.LayoutParams(dp(46),-2));
         heading.addView(label,new LinearLayout.LayoutParams(0,-2,1));
         heading.addView(button("›",CARD,WHITE,()->{displayed[0]=displayed[0].plusMonths(1);selected[0]=displayed[0].atDay(Math.min(selected[0].getDayOfMonth(),displayed[0].lengthOfMonth()));redraw[0].run();}),new LinearLayout.LayoutParams(dp(46),-2));
-        add(form,heading);gap(form,10);add(form,calendar);redraw[0].run();gap(form,18);
+        ScrollView calendarScroll=new ScrollView(this);
+        calendarScroll.setVerticalScrollBarEnabled(false);
+        calendarScroll.addView(calendar);
+        add(form,heading);gap(form,10);
+        add(form,calendarScroll);
+        int maxDialogHeight=(int)(getResources().getDisplayMetrics().heightPixels*.88f);
+        calendarScroll.getLayoutParams().height=Math.min(dp(300),Math.max(dp(120),maxDialogHeight-dp(225)));
+        redraw[0].run();gap(form,18);
         AlertDialog dialog=new AlertDialog.Builder(this).setView(form).create();
         LinearLayout actions=row();TextView cancel=button("Cancelar",palette.surfaceHigh,WHITE,dialog::dismiss);
         TextView save=button("Guardar",palette.accent,palette.accentText,()->{captureForm();formDate=selected[0];dialog.dismiss();render();});
