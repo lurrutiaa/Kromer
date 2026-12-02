@@ -84,7 +84,9 @@ public final class BackupJson {
         for(int i=0;i<transactionRows.length();i++){
             JSONObject row=transactionRows.getJSONObject(i);Transaction t=new Transaction();t.id=row.getLong("id");
             t.occurredAt=row.getLong("occurredAt");t.amountCents=row.getLong("amountCents");t.type=row.getString("type");
-            t.category=optional(row,"category");t.description=row.getString("description");t.note=optional(row,"note");t.account=optional(row,"account");
+            t.category=optional(row,"category");
+            if(t.category!=null&&t.category.trim().equalsIgnoreCase("Servicios electrónicos"))t.category="Otros";
+            t.description=row.getString("description");t.note=optional(row,"note");t.account=optional(row,"account");
             t.source=optional(row,"source");t.status=row.getString("status");
             t.debtId=row.isNull("debtId")?null:row.getLong("debtId");t.applyLegalDeductions=row.optBoolean("applyLegalDeductions",false);
             t.sourceKey=optional(row,"sourceKey");

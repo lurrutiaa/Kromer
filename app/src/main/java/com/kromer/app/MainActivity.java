@@ -894,11 +894,8 @@ public class MainActivity extends AppCompatActivity {
         List<Map.Entry<String,Long>> entries=new ArrayList<>(byCategory.entrySet());
         entries.sort((a,b)->Long.compare(b.getValue(),a.getValue()));
         List<String> labels=new ArrayList<>();List<Long> values=new ArrayList<>();
-        List<String> remainingCategories=new ArrayList<>();
-        for(int i=0;i<entries.size();i++){
-            if(i<5){labels.add(entries.get(i).getKey());values.add(entries.get(i).getValue());}
-            else if(i==5){labels.add("Resto de categorías");values.add(entries.get(i).getValue());remainingCategories.add(entries.get(i).getKey());}
-            else {values.set(5,values.get(5)+entries.get(i).getValue());remainingCategories.add(entries.get(i).getKey());}
+        for(Map.Entry<String,Long> entry:entries){
+            labels.add(entry.getKey());values.add(entry.getValue());
         }
         long[] sliceValues=new long[values.size()];int[] colors=new int[values.size()];boolean[] usedColors=new boolean[palette.chartColors.length];
         for(int i=0;i<values.size();i++){sliceValues[i]=values.get(i);colors[i]=palette.chartColor(labels.get(i),usedColors);}
@@ -931,10 +928,6 @@ public class MainActivity extends AppCompatActivity {
             long totalExpense=0;for(long value:sliceValues)totalExpense+=value;
             int share=totalExpense==0?0:(int)Math.round(values.get(i)*100.0/totalExpense);
             heading.addView(text(share+"%  "+money(values.get(i)),12,WHITE,true));add(legend,heading);
-            if(i==5&&!remainingCategories.isEmpty()){
-                gap(legend,4);
-                add(legend,text("Incluye: "+String.join(", ",remainingCategories),11,MUTED,false));
-            }
             gap(legend,9);
             android.widget.ProgressBar bar=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
             bar.setMax(100);bar.setProgress(share);bar.setProgressTintList(ColorStateList.valueOf(colors[i]));bar.setProgressBackgroundTintList(ColorStateList.valueOf(palette.chartRing));
