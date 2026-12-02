@@ -39,6 +39,10 @@ public class FinanceRepository {
     public void updateCard(Debt value) { io.execute(() -> dao.updateCard(value)); }
     public void delete(Debt value) { io.execute(() -> dao.removeDebt(value)); }
     public void update(Transaction value) { io.execute(() -> dao.update(value)); }
+    public void editTransaction(Transaction value,Result<Void> result){io.execute(()->{
+        try{dao.editTransaction(value);post(result,null,null);}
+        catch(Exception error){post(result,null,error);}
+    });}
     public void delete(Transaction value) { io.execute(() -> dao.removeTransaction(value)); }
     public void deleteDrafts(List<Long> ids,Result<Integer> result){io.execute(()->{
         try{post(result,dao.deleteDrafts(ids),null);}

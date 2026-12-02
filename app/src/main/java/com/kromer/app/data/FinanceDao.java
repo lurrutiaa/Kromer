@@ -86,6 +86,46 @@ public interface FinanceDao {
         update(reviewed);
         return true;
     }
+    @androidx.room.Transaction default void editTransaction(Transaction changed) {
+        Transaction current=transactionById(changed.id);
+        if(current==null||!"confirmed".equals(current.status))throw new IllegalStateException("El movimiento ya no está disponible");
+        boolean debtChanged=current.amountCents!=changed.amountCents
+            ||!current.type.equals(changed.type)
+            ||!java.util.Objects.equals(current.debtId,changed.debtId);
+        if(debtChanged&&current.debtId!=null&&current.debtId.equals(changed.debtId)
+            &&current.type.equals(changed.type)){
+            Debt same=debtById(current.debtId);
+            if(same==null)throw new IllegalStateException("La deuda ya no está disponible");
+            long delta=changed.amountCents-current.amountCents;
+            long balanceChange="Gasto".equals(changed.type)?delta:-delta;
+            if(balanceChange<0&&same.openingBalanceCents< -balanceChange)
+                throw new IllegalArgumentException("El saldo actual no permite ese importe");
+            if(balanceChange>0)addToDebt(same.id,balanceChange,System.currentTimeMillis());
+            else if(balanceChange<0)applyPayment(same.id,-balanceChange,System.currentTimeMillis());
+            update(changed);return;
+        }
+        if(debtChanged&&current.debtId!=null&&("Pago de deuda".equals(current.type)||"Gasto".equals(current.type))){
+            Debt prior=debtById(current.debtId);
+            if(prior==null)throw new IllegalStateException("La deuda original ya no está disponible");
+            if("Pago de deuda".equals(current.type))addToDebt(prior.id,current.amountCents,System.currentTimeMillis());
+            else{
+                if(prior.openingBalanceCents<current.amountCents)throw new IllegalArgumentException("El saldo actual no permite reducir esa compra");
+                applyPayment(prior.id,current.amountCents,System.currentTimeMillis());
+            }
+        }
+        if(debtChanged&&changed.debtId!=null){
+            Debt target=debtById(changed.debtId);
+            if(target==null)throw new IllegalStateException("La deuda seleccionada ya no está disponible");
+            if("Pago de deuda".equals(changed.type)){
+                if(changed.amountCents>target.openingBalanceCents)throw new IllegalArgumentException("El pago supera el saldo de la deuda");
+                applyPayment(target.id,changed.amountCents,System.currentTimeMillis());
+            }else if("Gasto".equals(changed.type)){
+                if(!"Tarjeta".equals(target.kind))throw new IllegalArgumentException("Selecciona una tarjeta");
+                addToDebt(target.id,changed.amountCents,System.currentTimeMillis());
+            }else throw new IllegalArgumentException("El ingreso no puede vincularse a una deuda");
+        }
+        update(changed);
+    }
     @androidx.room.Transaction default void removeTransaction(Transaction value) {
         if (value.debtId != null && "Pago de deuda".equals(value.type)) addToDebt(value.debtId, value.amountCents, System.currentTimeMillis());
         if (value.debtId != null && "Gasto".equals(value.type)) applyPayment(value.debtId, value.amountCents, System.currentTimeMillis());

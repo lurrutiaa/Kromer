@@ -33,6 +33,7 @@ public class FinanceViewModel extends AndroidViewModel {
     public void updateCard(Debt d) { repository.updateCard(d); }
     public void delete(Debt d) { repository.delete(d); }
     public void update(Transaction t) { repository.update(t); }
+    public void editTransaction(Transaction t,FinanceRepository.Result<Void> result){repository.editTransaction(t,result);}
     public void delete(Transaction t) { repository.delete(t); }
     public void deleteDrafts(List<Long> ids,FinanceRepository.Result<Integer> result){repository.deleteDrafts(ids,result);}
     public void payDebt(Transaction t) { repository.payDebt(t); }
