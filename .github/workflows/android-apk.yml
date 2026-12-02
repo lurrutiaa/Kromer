@@ -38,7 +38,7 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleDebug --no-daemon
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/Kromer-Dev.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Klazz-Dev.apk
 
       - name: Recuperar clave de firma
         if: github.ref_name == 'main'
@@ -69,12 +69,12 @@ jobs:
           ./gradlew :app:assembleRelease --no-daemon
           "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/release/app-release.apk
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Kromer-Beta.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/Klazz.apk
 
       - name: Guardar APK en Actions
         uses: actions/upload-artifact@v4
         with:
-          name: Kromer-${{ github.ref_name }}-${{ github.run_number }}
+          name: Klazz-${{ github.ref_name }}-${{ github.run_number }}
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -89,16 +89,16 @@ jobs:
       - name: Recuperar APK firmada
         uses: actions/download-artifact@v4
         with:
-          name: Kromer-main-${{ github.run_number }}
+          name: Klazz-main-${{ github.run_number }}
           path: dist
 
       - name: Publicar en GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "beta-${GITHUB_RUN_NUMBER}" dist/Kromer-Beta.apk \
+          gh release create "v0.1.${GITHUB_RUN_NUMBER}" dist/Klazz.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Kromer Beta ${GITHUB_RUN_NUMBER}" \
+            --title "Klazz" \
             --generate-notes \
             --latest

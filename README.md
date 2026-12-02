@@ -41,9 +41,9 @@ El workflow [`.github/workflows/android-apk.yml`](.github/workflows/android-apk.
 | Rama | Resultado | Dónde descargar |
 | --- | --- | --- |
 | `Dev` | APK de depuración para pruebas | Artefactos de la ejecución en **Actions** (30 días). |
-| `main` | APK release firmada, con versión de compilación incremental | **Releases**, como `Kromer-Beta.apk`; también queda en Actions. |
+| `main` | APK release firmada, con versión de compilación incremental | **Releases**, como `Klazz.apk`; también queda en Actions. |
 
-Al integrar `Dev` en `main`, el push resultante publica una nueva Release con sus notas generadas a partir de los cambios. También se puede ejecutar el workflow manualmente desde Actions. La rama se llama `Dev`, con mayúscula inicial.
+Al integrar `Dev` en `main`, el push resultante publica una nueva Release titulada **Klazz**, con sus notas generadas a partir de los cambios. También se puede ejecutar el workflow manualmente desde Actions. La rama se llama `Dev`, con mayúscula inicial.
 
 ### Configuración de firma para `main`
 
