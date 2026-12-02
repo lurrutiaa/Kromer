@@ -8,13 +8,30 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class AppSettings {
-    public static final String[] CATEGORIES={"Alimentación","Supermercado","Restaurantes y cafeterías","Transporte","Servicios del hogar","Servicios electrónicos","Comunicaciones","Compras y entretenimiento","Salud","Educación","Otros"};
+    private static final String REMOVED_CATEGORY="Servicios electrónicos";
+    public static final String[] CATEGORIES={"Alimentación","Supermercado","Restaurantes y cafeterías","Transporte","Servicios del hogar","Comunicaciones","Compras y entretenimiento","Salud","Educación","Otros"};
     private final SharedPreferences prefs;
-    public AppSettings(Context context){prefs=context.getSharedPreferences("kromer_settings",Context.MODE_PRIVATE);}
+    public AppSettings(Context context){
+        prefs=context.getSharedPreferences("kromer_settings",Context.MODE_PRIVATE);
+        synchronized(AppSettings.class){
+            if(!prefs.getBoolean("electronic_services_category_migrated",false)){
+                long legacy=Math.max(0,prefs.getLong("budget_"+REMOVED_CATEGORY,0));
+                SharedPreferences.Editor edit=prefs.edit()
+                    .putBoolean("electronic_services_category_migrated",true)
+                    .remove("budget_"+REMOVED_CATEGORY);
+                if(legacy>0)edit.putLong("budget_Otros",sumBudget(Math.max(0,prefs.getLong("budget_Otros",0)),legacy));
+                if(REMOVED_CATEGORY.equals(prefs.getString("default_expense_category","")))
+                    edit.putString("default_expense_category","Otros");
+                edit.apply();
+            }
+        }
+    }
+    private static long sumBudget(long first,long second){return first>Long.MAX_VALUE-second?Long.MAX_VALUE:first+second;}
     public String defaultAccount(){return prefs.getString("default_account","Efectivo");}
     public void setDefaultAccount(String value){prefs.edit().putString("default_account",value).apply();}
     public String defaultExpenseCategory(){
         String category=prefs.getString("default_expense_category","Alimentación");
+        if(REMOVED_CATEGORY.equals(category))return "Otros";
         for(String allowed:CATEGORIES)if(allowed.equals(category))return category;
         return "Alimentación";
     }
@@ -61,6 +78,7 @@ public final class AppSettings {
         String account=json.optString("defaultAccount","Efectivo");
         if(account.trim().isEmpty())account="Efectivo";
         String category=json.optString("defaultExpenseCategory","Alimentación");
+        if(REMOVED_CATEGORY.equals(category))category="Otros";
         boolean validCategory=false;for(String allowed:CATEGORIES)if(allowed.equals(category)){validCategory=true;break;}
         if(!validCategory)category="Alimentación";
         SharedPreferences.Editor edit=prefs.edit().putString("appearance",mode).putString("theme_palette",theme).putString("default_account",account)
@@ -72,7 +90,13 @@ public final class AppSettings {
             .putString("bank_keywords",json.optString("bankKeywords",DEFAULT_BANK_KEYWORDS))
             .putLong("monthly_salary_cents",Math.max(0,json.optLong("monthlySalaryCents",0)));
         JSONObject limits=json.optJSONObject("budgets");
-        for(String budgetCategory:CATEGORIES)edit.putLong("budget_"+budgetCategory,limits==null?0:Math.max(0,limits.optLong(budgetCategory,0)));
+        for(String budgetCategory:CATEGORIES){
+            long amount=limits==null?0:Math.max(0,limits.optLong(budgetCategory,0));
+            if("Otros".equals(budgetCategory)&&limits!=null)
+                amount=sumBudget(amount,Math.max(0,limits.optLong(REMOVED_CATEGORY,0)));
+            edit.putLong("budget_"+budgetCategory,amount);
+        }
+        edit.remove("budget_"+REMOVED_CATEGORY);
         edit.apply();
     }
 }

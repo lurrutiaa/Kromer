@@ -40,7 +40,8 @@ public final class UiPalette {
         chartFillTop=(secondary & 0x00FFFFFF) | 0x55000000;
         chartFillBottom=secondary & 0x00FFFFFF;
         chartRing=surfaceHigh;
-        chartColors=new int[]{secondary,red,0xFF06B6D4,0xFFF59E0B,0xFF8B5CF6,muted};
+        chartColors=new int[]{secondary,red,0xFF06B6D4,0xFFF97316,0xFF8B5CF6,muted,
+            0xFF22C55E,0xFF3B82F6,0xFFEF4444,0xFFEAB308,0xFF14B8A6,0xFFA855F7};
     }
 
     private static int[] colors(String theme,boolean dark){

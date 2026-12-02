@@ -883,7 +883,8 @@ public class MainActivity extends AppCompatActivity {
             (int)java.time.temporal.ChronoUnit.DAYS.between(from,through)+1;
         Map<String,Long> byCategory=new LinkedHashMap<>();long[] trendValues=new long[bucketCount];
         for(Transaction t:transactions)if("confirmed".equals(t.status)&&"Gasto".equals(t.type)&&inSelectedPeriod(t)){
-            String category=t.category==null||t.category.isEmpty()?"Otro":t.category;
+            String category=t.category==null||t.category.trim().isEmpty()?"Otros":t.category.trim();
+            if(category.equalsIgnoreCase("Otros"))category="Otros";
             byCategory.merge(category,t.amountCents,Long::sum);
             LocalDate date=Instant.ofEpochMilli(t.occurredAt).atZone(ZoneId.systemDefault()).toLocalDate();
             int bucket=monthlyBuckets?(int)java.time.temporal.ChronoUnit.MONTHS.between(YearMonth.from(from),YearMonth.from(date)):
@@ -893,10 +894,8 @@ public class MainActivity extends AppCompatActivity {
         List<Map.Entry<String,Long>> entries=new ArrayList<>(byCategory.entrySet());
         entries.sort((a,b)->Long.compare(b.getValue(),a.getValue()));
         List<String> labels=new ArrayList<>();List<Long> values=new ArrayList<>();
-        for(int i=0;i<entries.size();i++){
-            if(i<5){labels.add(entries.get(i).getKey());values.add(entries.get(i).getValue());}
-            else if(i==5){labels.add("Otros");values.add(entries.get(i).getValue());}
-            else values.set(5,values.get(5)+entries.get(i).getValue());
+        for(Map.Entry<String,Long> entry:entries){
+            labels.add(entry.getKey());values.add(entry.getValue());
         }
         long[] sliceValues=new long[values.size()];int[] colors=new int[values.size()];boolean[] usedColors=new boolean[palette.chartColors.length];
         for(int i=0;i<values.size();i++){sliceValues[i]=values.get(i);colors[i]=palette.chartColor(labels.get(i),usedColors);}
@@ -928,7 +927,8 @@ public class MainActivity extends AppCompatActivity {
             TextView label=text(labels.get(i),13,WHITE,true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=dp(10);heading.addView(label,lp);
             long totalExpense=0;for(long value:sliceValues)totalExpense+=value;
             int share=totalExpense==0?0:(int)Math.round(values.get(i)*100.0/totalExpense);
-            heading.addView(text(share+"%  "+money(values.get(i)),12,WHITE,true));add(legend,heading);gap(legend,9);
+            heading.addView(text(share+"%  "+money(values.get(i)),12,WHITE,true));add(legend,heading);
+            gap(legend,9);
             android.widget.ProgressBar bar=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
             bar.setMax(100);bar.setProgress(share);bar.setProgressTintList(ColorStateList.valueOf(colors[i]));bar.setProgressBackgroundTintList(ColorStateList.valueOf(palette.chartRing));
             add(legend,bar);LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);rowLp.topMargin=dp(8);pieCard.addView(legend,rowLp);
