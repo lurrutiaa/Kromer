@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Traced from the supplied Klazz logo: three separate shapes with the
+         long upper arm and short lower arm kept in their original proportions. -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M23.3,20 L40.4,20 L40.4,88 L23.3,88 Z M69.4,20 L85.4,20 L85.4,28.8 L46.8,66.6 L46.1,66.6 L46.1,43 L69.4,20 Z M63.4,57.4 L85.4,79.3 L85.4,88 L69.6,88 L51.2,69.6 Z" />
+</vector>

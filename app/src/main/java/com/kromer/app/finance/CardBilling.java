@@ -25,6 +25,16 @@ public final class CardBilling {
         }
         throw new IllegalStateException("No se encontró el próximo ciclo");
     }
+    public static LocalDate nextCutDate(int cutDay,LocalDate today){
+        if(cutDay<1||cutDay>31)throw new IllegalArgumentException("Día de corte inválido");
+        YearMonth month=YearMonth.from(today);
+        LocalDate cut=month.atDay(Math.min(cutDay,month.lengthOfMonth()));
+        if(cut.isBefore(today)){
+            month=month.plusMonths(1);
+            cut=month.atDay(Math.min(cutDay,month.lengthOfMonth()));
+        }
+        return cut;
+    }
     public static String reminder(int cutDay,LocalDate today){
         if(cutDay<1||cutDay>31)return null;
         YearMonth month=YearMonth.from(today);

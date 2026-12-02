@@ -1,17 +1,20 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="#09090B">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
-        <LinearLayout android:id="@+id/header" android:layout_width="match_parent" android:layout_height="56dp"
+    <ScrollView android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scrollbars="none" android:fillViewport="true" android:clipToPadding="false">
+        <LinearLayout android:id="@+id/content" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingLeft="16dp" android:paddingRight="16dp"
+            android:paddingTop="36dp" android:paddingBottom="120dp" />
+    </ScrollView>
+    <FrameLayout android:id="@+id/header_host" android:layout_width="match_parent" android:layout_height="32dp"
+        android:layout_gravity="top">
+        <ImageView android:id="@+id/header_blur" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:contentDescription="@null" />
+        <View android:id="@+id/header_tint" android:layout_width="match_parent" android:layout_height="match_parent" />
+        <LinearLayout android:id="@+id/header" android:layout_width="match_parent" android:layout_height="match_parent"
             android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="20dp" />
-        <ScrollView android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="0dp"
-            android:scrollbars="none"
-            android:layout_weight="1" android:fillViewport="true" android:clipToPadding="false">
-            <LinearLayout android:id="@+id/content" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="vertical" android:paddingLeft="16dp" android:paddingRight="16dp"
-                android:paddingTop="16dp" android:paddingBottom="120dp" />
-        </ScrollView>
-    </LinearLayout>
+    </FrameLayout>
     <FrameLayout android:id="@+id/bottom_nav" android:layout_width="match_parent" android:layout_height="72dp"
         android:layout_gravity="bottom" android:layout_marginLeft="18dp" android:layout_marginRight="18dp"
         android:layout_marginBottom="18dp">

@@ -25,6 +25,14 @@ public class FinanceRepository {
     public LiveData<List<Debt>> debts() { return dao.watchDebts(); }
     public LiveData<List<Account>> accounts() { return dao.watchAccounts(); }
     public void add(Account value) { io.execute(() -> dao.insert(value)); }
+    public void updateAccount(Account value,String previousName,Result<Void> result){io.execute(()->{
+        try{dao.updateAccount(value,previousName);post(result,null,null);}
+        catch(Exception error){post(result,null,error);}
+    });}
+    public void deleteAccount(Account value,Result<Void> result){io.execute(()->{
+        try{dao.removeAccount(value);post(result,null,null);}
+        catch(Exception error){post(result,null,error);}
+    });}
     public void add(Transaction value) { io.execute(() -> dao.insert(value)); }
     public void add(Debt value) { io.execute(() -> dao.insert(value)); }
     public void update(Debt value) { io.execute(() -> dao.update(value)); }

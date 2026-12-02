@@ -11,10 +11,16 @@ import android.view.View;
 public final class CardNetworkLogoView extends View {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final String network;
+    private final int cardInk;
 
     public CardNetworkLogoView(Context context,String network){
+        this(context,network,0);
+    }
+
+    public CardNetworkLogoView(Context context,String network,int cardInk){
         super(context);
         this.network=network;
+        this.cardInk=cardInk;
         setContentDescription(network);
     }
 
@@ -37,10 +43,12 @@ public final class CardNetworkLogoView extends View {
             paint.setColor(Color.WHITE);canvas.drawRoundRect(new RectF(cx-radius*.43f,cy-radius*.78f,cx+radius*.43f,cy+radius*.78f),radius*.35f,radius*.35f,paint);
             paint.setColor(0xFF1671B9);canvas.drawRect(cx-radius*.08f,cy-radius*.78f,cx+radius*.08f,cy+radius*.78f,paint);
         }else if("Visa".equals(network)){
-            drawLabel(canvas,"VISA",0xFF638BFF,cx,cy,Math.min(getWidth()*.20f,getHeight()*.43f),true);
+            drawLabel(canvas,"VISA",cardInk==0?0xFF638BFF:cardInk,cx,cy,
+                Math.min(getWidth()*.20f,getHeight()*.43f),true);
         }else{
             float width=getWidth()*.67f,height=getHeight()*.46f;
-            paint.setColor(0xFF8B8B96);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(2f,getHeight()*.06f));
+            paint.setColor(cardInk==0?0xFF8B8B96:cardInk);paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(2f,getHeight()*.06f));
             canvas.drawRoundRect(new RectF(cx-width/2,cy-height/2,cx+width/2,cy+height/2),height*.18f,height*.18f,paint);
             canvas.drawLine(cx-width*.34f,cy,cx+width*.34f,cy,paint);
             paint.setStyle(Paint.Style.FILL);
