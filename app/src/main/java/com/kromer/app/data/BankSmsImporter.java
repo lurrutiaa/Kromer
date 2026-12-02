@@ -4,7 +4,7 @@ import android.content.Context;
 import com.kromer.app.AppSettings;
 import com.kromer.app.finance.BankMessageParser;
 
-/** Import only recognized purchases by body keywords; never persist raw SMS text. */
+/** Import recognized bank notices as drafts; never persist raw SMS text. */
 public final class BankSmsImporter {
     private BankSmsImporter() {}
 
@@ -16,7 +16,7 @@ public final class BankSmsImporter {
         Transaction draft = new Transaction();
         draft.occurredAt = receivedAt > 0 ? receivedAt : System.currentTimeMillis();
         draft.amountCents = parsed.amountCents;
-        draft.type = "Gasto"; draft.category = "Otros";
+        draft.type = parsed.type; draft.category = "Ingreso".equals(parsed.type) ? "Otro ingreso" : "Otros";
         draft.description = parsed.merchant == null ? "Compra bancaria · " + sender : parsed.merchant;
         draft.account = settings.defaultAccount(); draft.source = "bank_sms";
         draft.sourceKey = parsed.sourceKey; draft.status = "draft";

@@ -33,4 +33,23 @@ public class BankMessageParserTest {
         assertNull(BankMessageParser.parse("BANCO-NUEVO","Tu saldo es USD 3.25","cargo"));
         assertFalse(BankMessageParser.matchesKeyword("recompra", "compra"));
     }
+
+    @Test public void distinguishesReceivedAndSentTransfer365Notices() {
+        BankMessageParser.Parsed received=BankMessageParser.parse("B.CUSCATLAN",
+            "Ha recibido un abono a su CUENTA DE AHORRO por USD 50.00 en 01/12/2026 06:34:10 P.M. de PERSONA EJEMPLO en concepto de Transfer365",
+            "compra");
+        assertNotNull(received);
+        assertEquals("Ingreso",received.type);
+        assertEquals(5000,received.amountCents);
+        assertEquals("Transferencia recibida",received.merchant);
+
+        BankMessageParser.Parsed sent=BankMessageParser.parse("NUMERO-NUEVO",
+            "Su Op. Transfer365 AHORRO XXXXX1234 a PERSONA EJEMPLO por USD 350.00 ha sido aplicada el dia 01/12/2026 10:00:3 A.M.",
+            "compra");
+        assertNotNull(sent);
+        assertEquals("Gasto",sent.type);
+        assertEquals(35000,sent.amountCents);
+        assertEquals("Transferencia enviada",sent.merchant);
+        assertNull(BankMessageParser.parse("B.CUSCATLAN","Saldo de cuenta USD 50.00 en Transfer365","compra"));
+    }
 }
