@@ -104,6 +104,7 @@ public class MainActivity extends AppCompatActivity {
     private List<Account> accounts = new ArrayList<>();
     private final ArrayDeque<String> backStack = new ArrayDeque<>();
     private boolean navigationAnimating;
+    private boolean imeVisible;
     private String screen = "home";
     private YearMonth month = YearMonth.now();
     private String homePeriod="current";
@@ -155,9 +156,10 @@ public class MainActivity extends AppCompatActivity {
                 top=bars.top;bottom=Math.max(bars.bottom,ime);keyboardVisible=ime>bars.bottom;
             }
             else{top=insets.getSystemWindowInsetTop();bottom=insets.getSystemWindowInsetBottom();keyboardVisible=bottom>dp(100);}
+            imeVisible=keyboardVisible;
             view.setPadding(0,top,0,bottom);
             if(navHost!=null){
-                int visibility=keyboardVisible?View.GONE:View.VISIBLE;
+                int visibility=keyboardVisible||"add".equals(screen)?View.GONE:View.VISIBLE;
                 if(navHost.getVisibility()!=visibility){
                     navHost.setVisibility(visibility);
                     if(visibility==View.VISIBLE)navHost.post(this::scheduleGlassBackdropRefresh);
@@ -435,6 +437,24 @@ public class MainActivity extends AppCompatActivity {
             },180);
         });
     }
+    private void fitDialogAboveKeyboard(AlertDialog dialog,View decor,int[] desiredHeight){
+        decor.getViewTreeObserver().addOnGlobalLayoutListener(()->{
+            if(desiredHeight[0]<=0||dialog.getWindow()==null||!decor.isAttachedToWindow())return;
+            Rect visible=new Rect();decor.getWindowVisibleDisplayFrame(visible);
+            int screenHeight=getResources().getDisplayMetrics().heightPixels;
+            boolean keyboardVisible=screenHeight-visible.bottom>dp(120);
+            int available=keyboardVisible?visible.height()-dp(8):desiredHeight[0];
+            int height=Math.min(desiredHeight[0],Math.max(dp(160),available));
+            if(dialog.getWindow().getAttributes().height!=height){
+                dialog.getWindow().setLayout(-1,height);
+                if(keyboardVisible)decor.postDelayed(()->{
+                    View focused=decor.findFocus();
+                    if(focused instanceof EditText)focused.requestRectangleOnScreen(
+                        new Rect(0,0,focused.getWidth(),focused.getHeight()+dp(24)),false);
+                },60);
+            }
+        });
+    }
     private void presentDialog(AlertDialog dialog){
         dialog.show();
         if(dialog.getWindow()!=null){
@@ -446,11 +466,14 @@ public class MainActivity extends AppCompatActivity {
             dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             View decor=dialog.getWindow().getDecorView();
             trackDialogFocus(decor);
+            int[] desiredHeight={0};fitDialogAboveKeyboard(dialog,decor,desiredHeight);
             hideScrollbars(decor);
             decor.post(()->{
                 if(dialog.getWindow()==null)return;
                 int height=Math.min(decor.getHeight(),(int)(getResources().getDisplayMetrics().heightPixels*.88f));
+                desiredHeight[0]=height;
                 dialog.getWindow().setLayout(-1,height);
+                decor.requestApplyInsets();
                 decor.setTranslationY(height);
                 decor.animate().translationY(0).setDuration(300).setInterpolator(new DecelerateInterpolator()).start();
             });
@@ -489,9 +512,12 @@ public class MainActivity extends AppCompatActivity {
             dialog.getWindow().setLayout(-1,-2);
             View decor=dialog.getWindow().getDecorView();
             trackDialogFocus(decor);
+            int[] desiredHeight={0};fitDialogAboveKeyboard(dialog,decor,desiredHeight);
             decor.post(()->{
                 int height=Math.min(decor.getHeight(),(int)(getResources().getDisplayMetrics().heightPixels*.88f));
+                desiredHeight[0]=height;
                 dialog.getWindow().setLayout(-1,height);
+                decor.requestApplyInsets();
                 decor.setTranslationY(height);decor.animate().translationY(0).setDuration(300)
                     .setInterpolator(new DecelerateInterpolator()).start();
             });
@@ -615,7 +641,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
     private void bottomNav(){
-        if(screen.equals("add")){navHost.setVisibility(View.GONE);return;}navHost.setVisibility(View.VISIBLE);
+        if(screen.equals("add")||imeVisible){navHost.setVisibility(View.GONE);return;}navHost.setVisibility(View.VISIBLE);
         navItem(NavIconView.Symbol.HOME,"Inicio","home");navItem(NavIconView.Symbol.RECEIPT,"Cuentas","accounts");
         FrameLayout plus=new FrameLayout(this);
         plus.setContentDescription("Nueva transacción");plus.setClickable(true);plus.setFocusable(true);
