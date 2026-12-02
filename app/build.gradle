@@ -1,5 +1,13 @@
 plugins { id 'com.android.application' }
 
+def ciRunNumber = System.getenv('GITHUB_RUN_NUMBER')
+def signingKeystore = System.getenv('KROMER_KEYSTORE_FILE')
+def signingStorePassword = System.getenv('KROMER_KEYSTORE_PASSWORD')
+def signingKeyAlias = System.getenv('KROMER_KEY_ALIAS')
+def signingKeyPassword = System.getenv('KROMER_KEY_PASSWORD')
+def hasReleaseSigning = [signingKeystore, signingStorePassword, signingKeyAlias, signingKeyPassword]
+    .every { it != null && !it.isBlank() }
+
 android {
     namespace 'com.kromer.app'
     compileSdk 35
@@ -8,8 +16,23 @@ android {
         applicationId 'com.kromer.app'
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0'
+        versionCode ciRunNumber ? 1000 + ciRunNumber.toInteger() : 1
+        versionName ciRunNumber ? "0.1.0-beta.${ciRunNumber}" : '0.1.0'
+    }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(signingKeystore)
+                storePassword signingStorePassword
+                keyAlias signingKeyAlias
+                keyPassword signingKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (hasReleaseSigning) signingConfig signingConfigs.release
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

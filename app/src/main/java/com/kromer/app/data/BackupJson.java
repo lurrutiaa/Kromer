@@ -33,7 +33,7 @@ public final class BackupJson {
         for(Debt d:debts){
             JSONObject row=new JSONObject();row.put("id",d.id);row.put("kind",nullable(d.kind));row.put("alias",nullable(d.alias));
             row.put("name",nullable(d.name));row.put("bank",nullable(d.bank));row.put("cardType",nullable(d.cardType));
-            row.put("cardNetwork",nullable(d.cardNetwork));row.put("artworkKey",nullable(d.artworkKey));row.put("cutDay",d.cutDay);
+            row.put("cardNetwork",nullable(d.cardNetwork));row.put("loyaltyProgram",nullable(d.loyaltyProgram));row.put("artworkKey",nullable(d.artworkKey));row.put("cutDay",d.cutDay);
             row.put("parentCardId",d.parentCardId==null?JSONObject.NULL:d.parentCardId);
             row.put("openingBalanceCents",d.openingBalanceCents);row.put("limitOrOriginalCents",d.limitOrOriginalCents);
             row.put("monthlyPaymentCents",d.monthlyPaymentCents);row.put("termMonths",d.termMonths);row.put("capitalRateBps",d.capitalRateBps);
@@ -61,7 +61,7 @@ public final class BackupJson {
         for(int i=0;i<debtRows.length();i++){
             JSONObject row=debtRows.getJSONObject(i);Debt d=new Debt();d.id=row.getLong("id");d.kind=row.getString("kind");
             d.alias=optional(row,"alias");d.name=row.getString("name");d.bank=optional(row,"bank");
-            d.cardType=optional(row,"cardType");d.cardNetwork=optional(row,"cardNetwork");d.artworkKey=optional(row,"artworkKey");d.cutDay=row.optInt("cutDay",0);
+            d.cardType=optional(row,"cardType");d.cardNetwork=optional(row,"cardNetwork");d.loyaltyProgram=optional(row,"loyaltyProgram");d.artworkKey=optional(row,"artworkKey");d.cutDay=row.optInt("cutDay",0);
             d.parentCardId=row.isNull("parentCardId")?null:row.getLong("parentCardId");
             d.openingBalanceCents=row.getLong("openingBalanceCents");d.limitOrOriginalCents=row.getLong("limitOrOriginalCents");
             d.monthlyPaymentCents=row.getLong("monthlyPaymentCents");d.termMonths=row.optInt("termMonths",0);d.capitalRateBps=row.optInt("capitalRateBps",300);

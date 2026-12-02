@@ -12,6 +12,7 @@ public class Debt {
     public String bank;
     public String cardType;
     public String cardNetwork;
+    public String loyaltyProgram;
     public String artworkKey;
     public Long parentCardId;
     public int cutDay;

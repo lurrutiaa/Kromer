@@ -28,6 +28,18 @@ public interface FinanceDao {
     @Insert long insert(Account value);
     @Update void update(Transaction value);
     @Update void update(Debt value);
+    @Update int update(Account value);
+    @Query("UPDATE transactions SET account = :newName WHERE account = :oldName AND NOT (type = 'Gasto' AND debtId IS NOT NULL)")
+    int reassignAccountTransactions(String oldName,String newName);
+    @androidx.room.Transaction default void updateAccount(Account value,String previousName){
+        if(update(value)!=1)throw new IllegalStateException("La cuenta ya no está disponible");
+        if(!previousName.equals(value.name))reassignAccountTransactions(previousName,value.name);
+    }
+    @Delete int delete(Account value);
+    @androidx.room.Transaction default void removeAccount(Account value){
+        reassignAccountTransactions(value.name,"Cuenta eliminada · "+value.name);
+        if(delete(value)!=1)throw new IllegalStateException("La cuenta ya no está disponible");
+    }
     @Query("UPDATE debts SET annualInterestRateBps = :rate WHERE parentCardId = :cardId") void updateExtraRates(long cardId,int rate);
     @androidx.room.Transaction default void updateCard(Debt card){
         update(card);updateExtraRates(card.id,card.annualInterestRateBps);

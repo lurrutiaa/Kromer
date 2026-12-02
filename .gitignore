@@ -15,6 +15,7 @@ dist/
 *.aab
 *.jks
 *.keystore
+private/
 *.kromer
 server/.env
 server/.ssh_known_hosts

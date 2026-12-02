@@ -27,6 +27,8 @@ public class FinanceViewModel extends AndroidViewModel {
     public void add(Transaction t) { repository.add(t); }
     public void add(Debt d) { repository.add(d); }
     public void add(Account a) { repository.add(a); }
+    public void updateAccount(Account a,String previousName,FinanceRepository.Result<Void> result){repository.updateAccount(a,previousName,result);}
+    public void deleteAccount(Account a,FinanceRepository.Result<Void> result){repository.deleteAccount(a,result);}
     public void update(Debt d) { repository.update(d); }
     public void updateCard(Debt d) { repository.updateCard(d); }
     public void delete(Debt d) { repository.delete(d); }

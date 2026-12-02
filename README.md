@@ -34,6 +34,38 @@ La aplicación requiere Android 8.0 (API 26) o superior. Para generar un APK de 
 
 El archivo generado queda en `app/build/outputs/apk/debug/app-debug.apk`. `local.properties` contiene la ruta local del SDK y no debe añadirse al repositorio.
 
+## APKs automáticas
+
+El workflow [`.github/workflows/android-apk.yml`](.github/workflows/android-apk.yml) se ejecuta al subir cambios a `Dev` o `main`:
+
+| Rama | Resultado | Dónde descargar |
+| --- | --- | --- |
+| `Dev` | APK de depuración para pruebas | Artefactos de la ejecución en **Actions** (30 días). |
+| `main` | APK release firmada, con versión de compilación incremental | **Releases**, como `Kromer-Beta.apk`; también queda en Actions. |
+
+Al integrar `Dev` en `main`, el push resultante publica una nueva Release con sus notas generadas a partir de los cambios. También se puede ejecutar el workflow manualmente desde Actions. La rama se llama `Dev`, con mayúscula inicial.
+
+### Configuración de firma para `main`
+
+La clave de firma generada para este proyecto está en `private/Kromer-release.jks` y sus datos de acceso están en `private/release-signing.txt`. La carpeta `private/` está ignorada por Git. Guarda una copia segura de ambos archivos: las futuras APK release deben usar la misma clave para instalarse como actualización.
+
+Antes de publicar en `main`, crea estos secretos en **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secreto | Valor |
+| --- | --- |
+| `KROMER_SIGNING_KEY_BASE64` | Contenido completo del archivo `.jks` codificado en Base64. |
+| `KROMER_SIGNING_STORE_PASSWORD` | Contraseña del almacén, indicada en `private/release-signing.txt`. |
+| `KROMER_SIGNING_KEY_ALIAS` | Alias indicado en `private/release-signing.txt`. |
+| `KROMER_SIGNING_KEY_PASSWORD` | Contraseña de la clave, indicada en `private/release-signing.txt`. |
+
+En PowerShell, desde la raíz del proyecto, este comando copia el Base64 de la clave al portapapeles para pegarlo como primer secreto sin mostrarlo en la terminal:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .\private\Kromer-release.jks))) | Set-Clipboard
+```
+
+El workflow detiene la publicación si falta un secreto o si la APK no supera la verificación de firma. Las APK de `Dev` usan firma de depuración; para pasar de una APK de depuración instalada a la primera release, crea un respaldo de tus datos, desinstala la versión de depuración, instala la release y restaura el respaldo. Después, las futuras releases se actualizarán sin reinstalar mientras se conserve la misma clave.
+
 ## Estructura del repositorio
 
 | Ruta | Contenido |
