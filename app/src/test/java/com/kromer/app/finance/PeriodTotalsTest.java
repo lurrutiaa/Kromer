@@ -37,4 +37,11 @@ public class PeriodTotalsTest {
         assertEquals(46000,PeriodTotals.totalRange(Arrays.asList(first,last,outside),"Ingreso",
             LocalDate.of(2026,1,5),LocalDate.of(2026,2,5),ZONE));
     }
+    @Test public void zeroInterestCardPurchaseCountsAsExpenseInItsPurchaseMonth(){
+        Transaction purchase=new Transaction();purchase.type="Tasa 0%";purchase.status="confirmed";
+        purchase.amountCents=12000;purchase.installmentMonths=12;purchase.debtId=7L;
+        purchase.occurredAt=LocalDate.of(2026,11,15).atStartOfDay(ZONE).toInstant().toEpochMilli();
+        assertEquals(12000,PeriodTotals.total(Arrays.asList(purchase),"Gasto",YearMonth.of(2026,11),false,ZONE));
+        assertEquals(0,PeriodTotals.total(Arrays.asList(purchase),"Gasto",YearMonth.of(2026,12),false,ZONE));
+    }
 }

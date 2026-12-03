@@ -23,7 +23,7 @@ public final class PeriodTotals {
         long gross=0;
         Map<YearMonth,Long> salaryByMonth=new HashMap<>();
         for(Transaction transaction:transactions){
-            if(!"confirmed".equals(transaction.status)||!type.equals(transaction.type)||!matches(transaction,selectedMonth,yearly,zone))continue;
+            if(!"confirmed".equals(transaction.status)||!matchesType(type,transaction.type)||!matches(transaction,selectedMonth,yearly,zone))continue;
             gross+=transaction.amountCents;
             if("Ingreso".equals(type)&&transaction.applyLegalDeductions&&"Salario".equals(transaction.category))
                 salaryByMonth.merge(transactionMonth(transaction,zone),transaction.amountCents,Long::sum);
@@ -35,7 +35,7 @@ public final class PeriodTotals {
         if(from.isAfter(through))throw new IllegalArgumentException("Rango de fechas inválido");
         long gross=0;Map<YearMonth,Long> salaryByMonth=new HashMap<>();
         for(Transaction transaction:transactions){
-            if(!"confirmed".equals(transaction.status)||!type.equals(transaction.type))continue;
+            if(!"confirmed".equals(transaction.status)||!matchesType(type,transaction.type))continue;
             LocalDate date=Instant.ofEpochMilli(transaction.occurredAt).atZone(zone).toLocalDate();
             if(date.isBefore(from)||date.isAfter(through))continue;
             gross+=transaction.amountCents;
@@ -44,5 +44,8 @@ public final class PeriodTotals {
         }
         if("Ingreso".equals(type))for(long salary:salaryByMonth.values())gross-=LegalDeductions.calculate(salary).totalCents;
         return gross;
+    }
+    private static boolean matchesType(String requested,String actual){
+        return "Gasto".equals(requested)?TransactionTypes.isExpense(actual):requested.equals(actual);
     }
 }

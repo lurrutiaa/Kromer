@@ -52,6 +52,7 @@ import com.kromer.app.finance.BudgetAlerts;
 import com.kromer.app.finance.DebtPlanning;
 import com.kromer.app.finance.LegalDeductions;
 import com.kromer.app.finance.PeriodTotals;
+import com.kromer.app.finance.TransactionTypes;
 import com.kromer.app.ui.SpendingPieView;
 import com.kromer.app.ui.SpendingTrendView;
 import com.kromer.app.ui.CardNetworkLogoView;
@@ -111,7 +112,7 @@ public class MainActivity extends AppCompatActivity {
     private LocalDate homeRangeFrom=YearMonth.now().atDay(1);
     private LocalDate homeRangeTo=LocalDate.now();
     private boolean yearly = false;
-    private String filter = "Todos", movementSearch="";
+    private String filter = "Todos", movementSearch="", selectedExpenseCategory;
     private String accountSearch="", accountMovementFilter="Todos";
     private boolean draftsExpanded = false;
     private boolean draftSelectionMode = false;
@@ -125,6 +126,7 @@ public class MainActivity extends AppCompatActivity {
     private LocalDate formDate = LocalDate.now();
     private EditText amountInput, descriptionInput, noteInput;
     private String formAmount="",formDescription="",formNote="";
+    private int formInstallmentMonths=6;
     private int debtStrategy=DebtPlanning.AVALANCHE;
     private int debtTargetMonths=12;
     private final HashSet<String> expandedSettings=new HashSet<>(java.util.Arrays.asList(
@@ -192,6 +194,7 @@ public class MainActivity extends AppCompatActivity {
             if("Gasto".equals(filter))filter="Gastos";
             if("Ingreso".equals(filter))filter="Ingresos";
             movementSearch=state.getString("movementSearch","");
+            selectedExpenseCategory=state.getString("selectedExpenseCategory");
             accountSearch=state.getString("accountSearch","");accountMovementFilter=state.getString("accountMovementFilter","Todos");
             homePeriod=state.getString("homePeriod","current");
             homeRangeFrom=LocalDate.parse(state.getString("homeRangeFrom",YearMonth.now().atDay(1).toString()));
@@ -206,6 +209,7 @@ public class MainActivity extends AppCompatActivity {
             debtTargetMonths=state.getInt("debtTargetMonths",12);
             if(debtTargetMonths!=6&&debtTargetMonths!=12&&debtTargetMonths!=24)debtTargetMonths=12;
             formType=state.getString("formType","Gasto");formCategory=state.getString("formCategory","Alimentación");
+            formInstallmentMonths=state.getInt("formInstallmentMonths",6);
             formApplyLegalDeductions=state.getBoolean("formDeductions",true);formAccount=state.getString("formAccount","Efectivo");
             formDebtId=state.containsKey("formDebtId")?state.getLong("formDebtId"):null;
             formAccountDebtId=state.containsKey("formAccountDebtId")?state.getLong("formAccountDebtId"):null;
@@ -265,6 +269,8 @@ public class MainActivity extends AppCompatActivity {
         state.putStringArrayList("expandedSettings",new ArrayList<>(expandedSettings));
         state.putInt("debtStrategy",debtStrategy);
         state.putString("formType",formType);state.putString("formCategory",formCategory);state.putBoolean("formDeductions",formApplyLegalDeductions);
+        state.putInt("formInstallmentMonths",formInstallmentMonths);
+        state.putString("selectedExpenseCategory",selectedExpenseCategory);
         state.putString("formAccount",formAccount);if(formDebtId!=null)state.putLong("formDebtId",formDebtId);
         if(formAccountDebtId!=null)state.putLong("formAccountDebtId",formAccountDebtId);
         state.putString("formDate",formDate.toString());state.putString("formAmount",formAmount);
@@ -560,8 +566,14 @@ public class MainActivity extends AppCompatActivity {
     private int screenOrder(String value){switch(value){case "home":return 0;case "accounts":case "transactions":return 1;case "add":return 2;case "products":case "debts":return 3;default:return 4;}}
     private void navigate(String destination){
         if(screen.equals(destination)||navigationAnimating)return;
+        if("transactions".equals(destination))selectedExpenseCategory=null;
         backStack.push(screen);
         transitionTo(destination);
+    }
+    private void openCategoryExpenses(String category){
+        if(navigationAnimating)return;
+        selectedExpenseCategory=category;filter="Gastos";movementSearch="";
+        backStack.push(screen);transitionTo("transactions");
     }
     private void goBack(){
         if(navigationAnimating)return;
@@ -658,7 +670,7 @@ public class MainActivity extends AppCompatActivity {
             themedNavigation?(palette.dark?BG:Color.WHITE):palette.dark?0xFFDAFFF0:palette.accentText);
         plus.addView(plusIcon,new FrameLayout.LayoutParams(dp(27),dp(27),Gravity.CENTER));
         plus.setOnClickListener(v->{formType="Gasto";formCategory=settings.defaultExpenseCategory();formAccount=settings.defaultAccount();formAccountDebtId=null;
-            formDebtId=null;formAmount="";formDescription="";formNote="";formDate=LocalDate.now();formApplyLegalDeductions=true;navigate("add");});
+            formDebtId=null;formAmount="";formDescription="";formNote="";formDate=LocalDate.now();formInstallmentMonths=6;formApplyLegalDeductions=true;navigate("add");});
         LinearLayout.LayoutParams mid=new LinearLayout.LayoutParams(dp(52),dp(52));mid.setMargins(dp(6),0,dp(6),0);nav.addView(plus,mid);
         navItem(NavIconView.Symbol.CARD,"Productos","products");navItem(NavIconView.Symbol.TUNE,"Ajustes","settings");
     }
@@ -923,7 +935,7 @@ public class MainActivity extends AppCompatActivity {
         int bucketCount=monthlyBuckets?(int)java.time.temporal.ChronoUnit.MONTHS.between(YearMonth.from(from),YearMonth.from(through))+1:
             (int)java.time.temporal.ChronoUnit.DAYS.between(from,through)+1;
         Map<String,Long> byCategory=new LinkedHashMap<>();long[] trendValues=new long[bucketCount];
-        for(Transaction t:transactions)if("confirmed".equals(t.status)&&"Gasto".equals(t.type)&&inSelectedPeriod(t)){
+        for(Transaction t:transactions)if("confirmed".equals(t.status)&&TransactionTypes.isExpense(t.type)&&inSelectedPeriod(t)){
             String category=t.category==null||t.category.trim().isEmpty()?"Otros":t.category.trim();
             if(category.equalsIgnoreCase("Otros"))category="Otros";
             byCategory.merge(category,t.amountCents,Long::sum);
@@ -957,15 +969,19 @@ public class MainActivity extends AppCompatActivity {
         trendCard.addView(trend,new LinearLayout.LayoutParams(-1,dp(170)));
         LinearLayout pieCard=card(content,CARD,BORDER);
         add(pieCard,text("Gastos por categoría",19,WHITE,true));gap(pieCard,12);
-        int expenseCount=0;for(Transaction t:transactions)if("confirmed".equals(t.status)&&"Gasto".equals(t.type)&&inSelectedPeriod(t))expenseCount++;
+        int expenseCount=0;for(Transaction t:transactions)if("confirmed".equals(t.status)&&TransactionTypes.isExpense(t.type)&&inSelectedPeriod(t))expenseCount++;
         SpendingPieView pie=new SpendingPieView(this);pie.setData(sliceValues,colors,expenseCount);
+        pie.setOnCategoryClickListener(index->openCategoryExpenses(labels.get(index)));
         pieCard.addView(pie,new LinearLayout.LayoutParams(-1,dp(215)));
         if(labels.isEmpty()){add(pieCard,text("Las categorías aparecerán al registrar gastos.",13,MUTED,false));}
         else for(int i=0;i<labels.size();i++){
+            String categoryName=labels.get(i);
             LinearLayout legend=column();legend.setPadding(dp(12),dp(10),dp(12),dp(10));legend.setBackground(shape(palette.surfaceLow,BORDER,12));
+            legend.setContentDescription("Ver gastos de "+categoryName);
+            legend.setOnClickListener(v->openCategoryExpenses(categoryName));
             LinearLayout heading=row();View swatch=new View(this);swatch.setBackground(shape(colors[i],0,10));
             heading.addView(swatch,new LinearLayout.LayoutParams(dp(12),dp(12)));
-            TextView label=text(labels.get(i),13,WHITE,true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=dp(10);heading.addView(label,lp);
+            TextView label=text(categoryName,13,WHITE,true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=dp(10);heading.addView(label,lp);
             long totalExpense=0;for(long value:sliceValues)totalExpense+=value;
             int share=totalExpense==0?0:(int)Math.round(values.get(i)*100.0/totalExpense);
             heading.addView(text(share+"%  "+money(values.get(i)),12,WHITE,true));add(legend,heading);
@@ -995,9 +1011,11 @@ public class MainActivity extends AppCompatActivity {
     }
     private void transactionRow(LinearLayout parent,Transaction t){
         LinearLayout r=row();View symbol=t.type.equals("Ingreso")?new TrendIconView(this,true,GREEN):
-            t.type.equals("Gasto")?new TrendIconView(this,false,RED):text("⇄",22,YELLOW,true);
-        r.addView(symbol,new LinearLayout.LayoutParams(dp(34),dp(34)));LinearLayout detail=column();add(detail,text(t.description,15,WHITE,true));add(detail,text(t.category+(t.applyLegalDeductions?" bruto · Desc. de ley":"")+" • "+Instant.ofEpochMilli(t.occurredAt).atZone(ZoneId.systemDefault()).toLocalDate().format(DateTimeFormatter.ofPattern("dd MMM",spanish)),12,MUTED,false));r.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
-        String sign=t.type.equals("Ingreso")?"+":t.type.equals("Gasto")?"−":"";TextView value=text(sign+money(t.amountCents),15,t.type.equals("Ingreso")?GREEN:t.type.equals("Gasto")?RED:WHITE,true);r.addView(value);
+            TransactionTypes.isExpense(t.type)?new TrendIconView(this,false,RED):text("⇄",22,YELLOW,true);
+        r.addView(symbol,new LinearLayout.LayoutParams(dp(34),dp(34)));LinearLayout detail=column();add(detail,text(t.description,15,WHITE,true));
+        String installmentLabel="Tasa 0%".equals(t.type)?" · Tasa 0% / "+t.installmentMonths+" meses":"";
+        add(detail,text(t.category+installmentLabel+(t.applyLegalDeductions?" bruto · Desc. de ley":"")+" • "+Instant.ofEpochMilli(t.occurredAt).atZone(ZoneId.systemDefault()).toLocalDate().format(DateTimeFormatter.ofPattern("dd MMM",spanish)),12,MUTED,false));r.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
+        String sign=t.type.equals("Ingreso")?"+":TransactionTypes.isExpense(t.type)?"−":"";TextView value=text(sign+money(t.amountCents),15,t.type.equals("Ingreso")?GREEN:TransactionTypes.isExpense(t.type)?RED:WHITE,true);r.addView(value);
         r.setOnClickListener(v->transactionDetails(t));add(parent,r);line(parent);
     }
     private void accountsScreen(){
@@ -1063,7 +1081,7 @@ public class MainActivity extends AppCompatActivity {
         String query=accountSearch.trim().toLowerCase(spanish);
         for(Transaction t:transactions){
             if(!"confirmed".equals(t.status))continue;
-            if("Gastos".equals(accountMovementFilter)&&!"Gasto".equals(t.type))continue;
+            if("Gastos".equals(accountMovementFilter)&&!TransactionTypes.isExpense(t.type))continue;
             if("Ingresos".equals(accountMovementFilter)&&!"Ingreso".equals(t.type))continue;
             if("Pagos".equals(accountMovementFilter)&&!"Pago de deuda".equals(t.type))continue;
             if("SMS".equals(accountMovementFilter)&&!"bank_sms".equals(t.source)&&!"bank_message".equals(t.source))continue;
@@ -1103,7 +1121,7 @@ public class MainActivity extends AppCompatActivity {
         Map<YearMonth,Long> salaries=new LinkedHashMap<>();
         for(Transaction t:transactions){
             if(!"confirmed".equals(t.status)||!account.name.equals(t.account)
-                ||("Gasto".equals(t.type)&&t.debtId!=null))continue;
+                ||TransactionTypes.isCardPurchase(t.type,t.debtId))continue;
             if("Ingreso".equals(t.type)){
                 balance+=t.amountCents;
                 if(t.applyLegalDeductions&&"Salario".equals(t.category))
@@ -1132,7 +1150,7 @@ public class MainActivity extends AppCompatActivity {
         add(info,text(money(accountBalance(account)),27,WHITE,true));line(info);
         add(info,text("Saldo inicial · "+money(account.openingBalanceCents),14,WHITE,false));
         int movements=0;for(Transaction t:transactions)if("confirmed".equals(t.status)
-            &&account.name.equals(t.account)&&!("Gasto".equals(t.type)&&t.debtId!=null))movements++;
+            &&account.name.equals(t.account)&&!TransactionTypes.isCardPurchase(t.type,t.debtId))movements++;
         gap(info,8);add(info,text(movements+" "+(movements==1?"movimiento registrado":"movimientos registrados"),13,MUTED,false));
         AlertDialog dialog=showBottomSheet(sheet);
         edit.setOnClickListener(v->{dialog.dismiss();editAccount(account);});
@@ -1255,12 +1273,21 @@ public class MainActivity extends AppCompatActivity {
     }
     private void movements(){
         homePeriodPicker(content);
+        if(selectedExpenseCategory!=null){
+            TextView categoryFilter=button("Categoría: "+selectedExpenseCategory+"  ×",palette.surfaceHigh,WHITE,()->{
+                selectedExpenseCategory=null;render();
+            });
+            categoryFilter.setContentDescription("Quitar filtro de categoría: "+selectedExpenseCategory);
+            add(content,categoryFilter);gap(content,10);
+        }
         EditText search=field("Buscar comercio, categoría, cuenta, nota o monto...",false);
         search.setText(movementSearch);add(content,search);gap(content,10);
         HorizontalScrollView filterScroll=new HorizontalScrollView(this);
         filterScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout filters=row();for(String name:new String[]{"Todos","Gastos","Ingresos","Pagos","SMS"}){
-            TextView b=button(name,filter.equals(name)?palette.accent:CARD,filter.equals(name)?palette.accentText:MUTED,()->{filter=name;render();});
+            TextView b=button(name,filter.equals(name)?palette.accent:CARD,filter.equals(name)?palette.accentText:MUTED,()->{
+                filter=name;if(!"Gastos".equals(name))selectedExpenseCategory=null;render();
+            });
             b.setTextSize(11);b.setPadding(dp(12),dp(7),dp(12),dp(7));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.rightMargin=dp(6);filters.addView(b,lp);
         }filterScroll.addView(filters);add(content,filterScroll);gap(content,18);
@@ -1307,7 +1334,11 @@ public class MainActivity extends AppCompatActivity {
             String query=movementSearch.trim().toLowerCase(spanish);
             for(Transaction t:transactions){
                 if(!"confirmed".equals(t.status)||!inSelectedPeriod(t))continue;
-                if("Gastos".equals(filter)&&!"Gasto".equals(t.type))continue;
+                if("Gastos".equals(filter)&&!TransactionTypes.isExpense(t.type))continue;
+                if(selectedExpenseCategory!=null){
+                    String category=t.category==null||t.category.trim().isEmpty()?"Otros":t.category.trim();
+                    if(!TransactionTypes.isExpense(t.type)||!selectedExpenseCategory.equalsIgnoreCase(category))continue;
+                }
                 if("Ingresos".equals(filter)&&!"Ingreso".equals(t.type))continue;
                 if("Pagos".equals(filter)&&!"Pago de deuda".equals(t.type))continue;
                 if("SMS".equals(filter)&&!"bank_sms".equals(t.source)&&!"bank_message".equals(t.source))continue;
@@ -1383,6 +1414,10 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout.LayoutParams deleteLp=new LinearLayout.LayoutParams(-2,-2);deleteLp.leftMargin=dp(8);
         heading.addView(delete,deleteLp);add(form,heading);gap(form,18);
         transactionDetailRow(form,"TIPO",t.type);
+        if("Tasa 0%".equals(t.type)&&t.installmentMonths>0){
+            transactionDetailRow(form,"PLAZO",t.installmentMonths+" meses");
+            transactionDetailRow(form,"CUOTA MENSUAL APROXIMADA",money((t.amountCents+t.installmentMonths-1)/t.installmentMonths));
+        }
         transactionDetailRow(form,"CATEGORÍA",t.category);
         transactionDetailRow(form,"CUENTA",t.account);
         if(t.note!=null&&!t.note.trim().isEmpty())transactionDetailRow(form,"NOTA ADICIONAL",t.note);
@@ -1410,27 +1445,41 @@ public class MainActivity extends AppCompatActivity {
             String.format(Locale.US,"%.2f",original.amountCents/100.0),true);
         EditText description=cardInput(sheet,"COMERCIO O CONCEPTO","Concepto",false,original.description,true);
         String[] type={original.type},category={original.category==null?"Otros":original.category};
+        int[] installmentMonths={original.installmentMonths>0?original.installmentMonths:6};
         String[] account={original.account==null?"Efectivo":original.account};
         Long[] debtId={original.debtId};
         TextView typeChoice=button(type[0]+"  ▾",palette.surfaceHigh,WHITE,()->{});
         TextView categoryChoice=button(category[0]+"  ▾",palette.surfaceHigh,WHITE,()->{});
         TextView accountChoice=button(account[0]+"  ▾",palette.surfaceHigh,WHITE,()->{});
         TextView debtChoice=button("Seleccionar deuda  ▾",palette.surfaceHigh,WHITE,()->{});
+        TextView installmentChoice=button(installmentMonths[0]+" meses  ▾",palette.surfaceHigh,WHITE,()->{});
         if(debtId[0]!=null)for(Debt d:debts)if(d.id==debtId[0])debtChoice.setText(debtLabel(d)+"  ▾");
         debtChoice.setVisibility("Pago de deuda".equals(type[0])?View.VISIBLE:View.GONE);
         add(sheet,cardFieldLabel("TIPO",true));gap(sheet,5);add(sheet,typeChoice);gap(sheet,10);
         add(sheet,cardFieldLabel("CATEGORÍA",false));gap(sheet,5);add(sheet,categoryChoice);gap(sheet,10);
+        TextView installmentLabel=cardFieldLabel("PLAZO A TASA 0%",false);
+        add(sheet,installmentLabel);gap(sheet,5);add(sheet,installmentChoice);gap(sheet,10);
+        installmentLabel.setVisibility("Tasa 0%".equals(type[0])?View.VISIBLE:View.GONE);
+        installmentChoice.setVisibility("Tasa 0%".equals(type[0])?View.VISIBLE:View.GONE);
         add(sheet,cardFieldLabel("CUENTA DE ORIGEN / DESTINO",false));gap(sheet,5);add(sheet,accountChoice);gap(sheet,10);
         add(sheet,debtChoice);gap(sheet,10);
         typeChoice.setOnClickListener(v->showDialog(titledDialog("Tipo de movimiento").setItems(
-            new String[]{"Gasto","Ingreso","Pago de deuda"},(d,w)->{
-                type[0]=new String[]{"Gasto","Ingreso","Pago de deuda"}[w];
+            new String[]{"Gasto","Ingreso","Pago de deuda","Tasa 0%"},(d,w)->{
+                type[0]=new String[]{"Gasto","Ingreso","Pago de deuda","Tasa 0%"}[w];
                 category[0]="Ingreso".equals(type[0])?"Otro ingreso":"Pago de deuda".equals(type[0])?"Pago de deudas":settings.defaultExpenseCategory();
-                account[0]="Efectivo";debtId[0]=null;
+                account[0]="Tasa 0%".equals(type[0])?"Seleccionar tarjeta":"Efectivo";debtId[0]=null;
                 typeChoice.setText(type[0]+"  ▾");categoryChoice.setText(category[0]+"  ▾");
                 accountChoice.setText(account[0]+"  ▾");debtChoice.setText("Seleccionar deuda  ▾");
                 debtChoice.setVisibility("Pago de deuda".equals(type[0])?View.VISIBLE:View.GONE);
+                installmentLabel.setVisibility("Tasa 0%".equals(type[0])?View.VISIBLE:View.GONE);
+                installmentChoice.setVisibility("Tasa 0%".equals(type[0])?View.VISIBLE:View.GONE);
             })));
+        installmentChoice.setOnClickListener(v->{String[] choices={"2 meses","3 meses","6 meses","12 meses","18 meses","24 meses","36 meses"};
+            int[] months={2,3,6,12,18,24,36};
+            showDialog(titledDialog("Plazo a tasa 0%").setItems(choices,(d,w)->{
+                installmentMonths[0]=months[w];installmentChoice.setText(choices[w]+"  ▾");
+            }));
+        });
         categoryChoice.setOnClickListener(v->{
             String[] options="Ingreso".equals(type[0])?new String[]{"Salario","Bono","Otro ingreso"}:
                 "Pago de deuda".equals(type[0])?new String[]{"Pago de deudas"}:AppSettings.CATEGORIES;
@@ -1441,14 +1490,16 @@ public class MainActivity extends AppCompatActivity {
         accountChoice.setOnClickListener(v->{
             ArrayList<String> labels=new ArrayList<>(),values=new ArrayList<>();
             ArrayList<Long> linkedCards=new ArrayList<>();
-            labels.add("Efectivo");values.add("Efectivo");linkedCards.add(null);
-            for(Account item:accounts){labels.add("Cuenta · "+item.name+" · "+item.bank);values.add(item.name);linkedCards.add(null);}
-            if("Gasto".equals(type[0]))for(Debt item:debts)if("Tarjeta".equals(item.kind)){
+            if(!"Tasa 0%".equals(type[0])){
+                labels.add("Efectivo");values.add("Efectivo");linkedCards.add(null);
+                for(Account item:accounts){labels.add("Cuenta · "+item.name+" · "+item.bank);values.add(item.name);linkedCards.add(null);}
+            }
+            if(TransactionTypes.isExpense(type[0]))for(Debt item:debts)if("Tarjeta".equals(item.kind)){
                 labels.add("Tarjeta · "+debtLabel(item));values.add(debtLabel(item));linkedCards.add(item.id);
             }
             showDialog(titledDialog("Cuenta o tarjeta").setItems(labels.toArray(new String[0]),(d,w)->{
                 account[0]=values.get(w);accountChoice.setText(labels.get(w)+"  ▾");
-                if("Gasto".equals(type[0]))debtId[0]=linkedCards.get(w);
+                if(TransactionTypes.isExpense(type[0]))debtId[0]=linkedCards.get(w);
             }));
         });
         debtChoice.setOnClickListener(v->{
@@ -1473,7 +1524,9 @@ public class MainActivity extends AppCompatActivity {
         AlertDialog dialog=showBottomSheet(sheet);cancel.setOnClickListener(v->dialog.dismiss());
         save.setOnClickListener(v->{
             long cents=parseAmount(amount.getText().toString());String label=description.getText().toString().trim();
-            if(cents<=0||label.isEmpty()||("Pago de deuda".equals(type[0])&&debtId[0]==null)){
+            boolean detachedZero="Tasa 0%".equals(type[0])&&"Tasa 0%".equals(original.type)&&original.debtId==null;
+            if(cents<=0||label.isEmpty()||("Pago de deuda".equals(type[0])&&debtId[0]==null)
+                ||("Tasa 0%".equals(type[0])&&debtId[0]==null&&!detachedZero)){
                 Toast.makeText(this,"Completa importe, concepto y deuda si corresponde",Toast.LENGTH_SHORT).show();return;
             }
             Transaction changed=new Transaction();changed.id=original.id;
@@ -1483,6 +1536,7 @@ public class MainActivity extends AppCompatActivity {
             changed.account=account[0];changed.note=note.getText().toString().trim();changed.status=original.status;
             changed.source=original.source;changed.sourceKey=original.sourceKey;
             changed.debtId="Ingreso".equals(type[0])?null:debtId[0];
+            changed.installmentMonths="Tasa 0%".equals(type[0])?installmentMonths[0]:0;
             changed.applyLegalDeductions="Ingreso".equals(type[0])&&"Salario".equals(category[0])&&original.applyLegalDeductions;
             save.setEnabled(false);
             model.editTransaction(changed,(ignored,error)->{
@@ -2212,21 +2266,43 @@ public class MainActivity extends AppCompatActivity {
         close.setContentDescription("Cerrar nueva transacción");close.setOnClickListener(v->goBack());heading.addView(close);
         add(form,heading);gap(form,20);
         add(form,text("TIPO DE OPERACIÓN",11,MUTED,true));gap(form,8);
-        LinearLayout types=row();for(String value:new String[]{"Gasto","Ingreso","Pago de deuda"}){
-            TextView tab=button(value,formType.equals(value)?palette.accent:palette.surfaceHigh,formType.equals(value)?palette.accentText:MUTED,()->{captureForm();formType=value;formCategory=value.equals("Ingreso")?"Salario":settings.defaultExpenseCategory();formApplyLegalDeductions=value.equals("Ingreso");if(!value.equals("Pago de deuda"))formDebtId=null;render();});
-            tab.setTextSize(11);tab.setSingleLine(true);tab.setPadding(dp(5),dp(8),dp(5),dp(8));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(42),1);lp.rightMargin=dp(4);types.addView(tab,lp);
-        }add(form,types);gap(form,18);
+        HorizontalScrollView typeScroll=new HorizontalScrollView(this);typeScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout types=row();TextView[] activeTypeTab={null};
+        for(String value:new String[]{"Gasto","Ingreso","Pago de deuda","Tasa 0%"}){
+            boolean selected=formType.equals(value);
+            int selectedFill="Ingreso".equals(value)?0xFF087F60:"Pago de deuda".equals(value)?0xFFE99012:0xFFB8324F;
+            TextView tab=button(value,selected?selectedFill:palette.surfaceHigh,selected&&"Pago de deuda".equals(value)?0xFF241A08:selected?Color.WHITE:MUTED,()->{
+                captureForm();String previous=formType;formType=value;
+                formCategory=value.equals("Ingreso")?"Salario":settings.defaultExpenseCategory();
+                formApplyLegalDeductions=value.equals("Ingreso");
+                if(!value.equals("Pago de deuda"))formDebtId=null;
+                if(value.equals("Tasa 0%")&&formAccountDebtId==null)formAccount="Seleccionar tarjeta";
+                if(!value.equals("Tasa 0%")&&"Seleccionar tarjeta".equals(formAccount))formAccount=settings.defaultAccount();
+                if((value.equals("Ingreso")||value.equals("Pago de deuda"))&&formAccountDebtId!=null){
+                    formAccountDebtId=null;formAccount=settings.defaultAccount();
+                }
+                if(!previous.equals(value))render();
+            });
+            tab.setTextSize(11);tab.setSingleLine(true);tab.setPadding(dp(8),dp(8),dp(8),dp(8));
+            if(selected)activeTypeTab[0]=tab;
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(value.equals("Pago de deuda")?108:86),dp(42));
+            lp.rightMargin=dp(5);types.addView(tab,lp);
+        }typeScroll.addView(types);add(form,typeScroll);gap(form,18);
+        typeScroll.post(()->{
+            if(activeTypeTab[0]!=null)typeScroll.smoothScrollTo(
+                Math.max(0,activeTypeTab[0].getRight()-typeScroll.getWidth()),0);
+        });
         LinearLayout amount=card(form,CARD,BORDER);add(amount,text(formType.equals("Pago de deuda")?"PAGO REAL (USD)":"IMPORTE TOTAL",12,MUTED,true));gap(amount,10);
         amountInput=field("0.00",true);amountInput.setTextSize(32);amountInput.setText(formAmount);add(amount,amountInput);gap(amount,5);add(amount,text("USD · Introduce un importe positivo",12,MUTED,false));
         if(formType.equals("Ingreso")&&formCategory.equals("Salario"))salaryDeductionsPreview(form);
         add(form,text("COMERCIO O CONCEPTO",11,MUTED,true));gap(form,7);
         descriptionInput=field("Ej. Supermercado, salario...",false);descriptionInput.setText(formDescription);add(form,descriptionInput);gap(form,16);
-        if(formType.equals("Gasto")||formType.equals("Ingreso")){
+        if(TransactionTypes.isExpense(formType)||formType.equals("Ingreso")){
             add(form,text("CATEGORÍA",11,MUTED,true));gap(form,7);
             String[] categories=formType.equals("Ingreso")?new String[]{"Salario","Bono","Otro ingreso"}:AppSettings.CATEGORIES;
             add(form,button(formCategory+"  ▾",palette.surfaceHigh,WHITE,()->showDialog(titledDialog("Categoría").setItems(categories,(d,w)->{captureForm();formCategory=categories[w];formApplyLegalDeductions=formCategory.equals("Salario");render();}))));gap(form,16);
         }
+        if("Tasa 0%".equals(formType))installmentChoices(form);
         if(formType.equals("Pago de deuda")){
             add(form,text("DEUDA",11,MUTED,true));gap(form,7);
             String[] labels=new String[debts.size()];for(int i=0;i<debts.size();i++)labels[i]=debtLabel(debts.get(i));
@@ -2234,12 +2310,15 @@ public class MainActivity extends AppCompatActivity {
             String name=chosen==null?"Seleccionar deuda  ▾":debtLabel(chosen)+"  ▾";
             add(form,button(name,palette.surfaceHigh,WHITE,()->showDialog(titledDialog("Seleccionar deuda").setItems(labels,(dialog,which)->{captureForm();formDebtId=debts.get(which).id;render();}))));gap(form,16);
         }
-        add(form,text("CUENTA DE ORIGEN / PAGO",11,MUTED,true));gap(form,7);
+        add(form,text("Tasa 0%".equals(formType)?"TARJETA DE CRÉDITO":"CUENTA DE ORIGEN / PAGO",11,MUTED,true));gap(form,7);
         add(form,button(formAccount+"  ▾",palette.surfaceHigh,WHITE,()->{
-            ArrayList<String> accounts=new ArrayList<>();accounts.add("Efectivo");
-            ArrayList<Long> accountDebtIds=new ArrayList<>();accountDebtIds.add(null);
-            for(Account account:this.accounts){accounts.add(account.name);accountDebtIds.add(null);}
-            if(formType.equals("Gasto"))for(Debt debt:debts)if(debt.kind.equals("Tarjeta")){accounts.add(debtLabel(debt));accountDebtIds.add(debt.id);}
+            ArrayList<String> accounts=new ArrayList<>();ArrayList<Long> accountDebtIds=new ArrayList<>();
+            if(!"Tasa 0%".equals(formType)){
+                accounts.add("Efectivo");accountDebtIds.add(null);
+                for(Account account:this.accounts){accounts.add(account.name);accountDebtIds.add(null);}
+            }
+            if(TransactionTypes.isExpense(formType))for(Debt debt:debts)if(debt.kind.equals("Tarjeta")){accounts.add(debtLabel(debt));accountDebtIds.add(debt.id);}
+            if(accounts.isEmpty()){Toast.makeText(this,"Añade una tarjeta para registrar una compra a tasa 0%",Toast.LENGTH_LONG).show();return;}
             showDialog(titledDialog("Cuenta o medio de pago").setItems(accounts.toArray(new String[0]),(d,w)->{
                 captureForm();formAccount=accounts.get(w);formAccountDebtId=accountDebtIds.get(w);
                 render();
@@ -2257,17 +2336,59 @@ public class MainActivity extends AppCompatActivity {
         actions.addView(save,new LinearLayout.LayoutParams(0,-2,1.3f));add(form,actions);
         add(content,form);
     }
+    private void installmentChoices(LinearLayout form){
+        add(form,text("PLAZO A TASA 0%",11,MUTED,true));gap(form,7);
+        int[] months={2,3,6,12,18,24,36};
+        HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout options=row();TextView[] buttons=new TextView[months.length];
+        TextView estimate=text("",12,MUTED,false);
+        Runnable updateEstimate=()->{
+            long cents=parseAmount(amountInput.getText().toString());
+            estimate.setText(cents>0?"Cuota mensual aproximada: "+money((cents+formInstallmentMonths-1)/formInstallmentMonths):
+                "El importe se dividirá en "+formInstallmentMonths+" cuotas sin interés.");
+        };
+        for(int i=0;i<months.length;i++){
+            final int value=months[i];
+            TextView option=button(value+" meses",formInstallmentMonths==value?0xFFB8324F:palette.surfaceHigh,
+                formInstallmentMonths==value?Color.WHITE:MUTED,()->{
+                    formInstallmentMonths=value;
+                    for(int j=0;j<months.length;j++){
+                        buttons[j].setBackground(shape(months[j]==value?0xFFB8324F:palette.surfaceHigh,0,12));
+                        buttons[j].setTextColor(months[j]==value?Color.WHITE:MUTED);
+                    }
+                    updateEstimate.run();
+                });
+            option.setTextSize(11);option.setSingleLine(true);option.setPadding(dp(10),dp(8),dp(10),dp(8));
+            buttons[i]=option;
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(40));lp.rightMargin=dp(6);options.addView(option,lp);
+        }
+        scroll.addView(options);add(form,scroll);gap(form,7);add(form,estimate);gap(form,16);
+        amountInput.addTextChangedListener(new TextWatcher(){
+            @Override public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            @Override public void onTextChanged(CharSequence s,int start,int before,int count){updateEstimate.run();}
+            @Override public void afterTextChanged(Editable s){}
+        });
+        updateEstimate.run();
+    }
     private void saveTransaction(){
         long cents=parseAmount(amountInput.getText().toString());String description=descriptionInput.getText().toString().trim();
         if(cents<=0||description.isEmpty()){Toast.makeText(this,"Introduce un importe y un concepto",Toast.LENGTH_SHORT).show();return;}
         if(formType.equals("Transferencia")){Toast.makeText(this,"Configura cuentas para registrar transferencias",Toast.LENGTH_LONG).show();return;}
+        if("Tasa 0%".equals(formType)){
+            boolean validCard=false;
+            for(Debt debt:debts)if("Tarjeta".equals(debt.kind)&&formAccountDebtId!=null&&debt.id==formAccountDebtId)validCard=true;
+            if(!validCard){Toast.makeText(this,"Selecciona una tarjeta de crédito",Toast.LENGTH_SHORT).show();return;}
+        }
         if(formType.equals("Pago de deuda")&&formDebtId==null){Toast.makeText(this,"Selecciona la deuda",Toast.LENGTH_SHORT).show();return;}
         if(formType.equals("Pago de deuda"))for(Debt debt:debts)if(debt.id==formDebtId&&cents>debt.openingBalanceCents){Toast.makeText(this,"El pago supera el saldo de la deuda",Toast.LENGTH_SHORT).show();return;}
         Transaction t=new Transaction();t.amountCents=cents;t.description=description;t.type=formType;t.category=formType.equals("Pago de deuda")?"Pago de deudas":formType.equals("Transferencia")?"Transferencia":formCategory;
-        t.account=formAccount;t.note=noteInput==null?null:noteInput.getText().toString().trim();t.source="manual";t.status="confirmed";t.debtId=formType.equals("Pago de deuda")?formDebtId:formType.equals("Gasto")?formAccountDebtId:null;t.occurredAt=formDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        t.account=formAccount;t.note=noteInput==null?null:noteInput.getText().toString().trim();t.source="manual";t.status="confirmed";
+        t.debtId=formType.equals("Pago de deuda")?formDebtId:TransactionTypes.isExpense(formType)?formAccountDebtId:null;
+        t.installmentMonths="Tasa 0%".equals(formType)?formInstallmentMonths:0;
+        t.occurredAt=formDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
         t.applyLegalDeductions=formType.equals("Ingreso")&&formCategory.equals("Salario")&&formApplyLegalDeductions;
-        if(formType.equals("Pago de deuda"))model.payDebt(t);else if(formType.equals("Gasto")&&formAccountDebtId!=null)model.addCardPurchase(t);else model.add(t);
-        formDebtId=null;formAccountDebtId=null;formDate=LocalDate.now();formCategory=settings.defaultExpenseCategory();formApplyLegalDeductions=true;formAccount=settings.defaultAccount();formAmount="";formDescription="";formNote="";
+        if(formType.equals("Pago de deuda"))model.payDebt(t);else if(TransactionTypes.isCardPurchase(formType,formAccountDebtId))model.addCardPurchase(t);else model.add(t);
+        formDebtId=null;formAccountDebtId=null;formDate=LocalDate.now();formCategory=settings.defaultExpenseCategory();formApplyLegalDeductions=true;formAccount=settings.defaultAccount();formAmount="";formDescription="";formNote="";formInstallmentMonths=6;
         transitionTo(backStack.isEmpty()?"accounts":backStack.pop());
     }
     private LinearLayout settingsSection(String key,String title){

@@ -6,6 +6,7 @@ import androidx.room.Delete;
 import androidx.room.Insert;
 import androidx.room.Query;
 import androidx.room.Update;
+import com.kromer.app.finance.TransactionTypes;
 import java.util.List;
 
 @Dao
@@ -29,7 +30,7 @@ public interface FinanceDao {
     @Update void update(Transaction value);
     @Update void update(Debt value);
     @Update int update(Account value);
-    @Query("UPDATE transactions SET account = :newName WHERE account = :oldName AND NOT (type = 'Gasto' AND debtId IS NOT NULL)")
+    @Query("UPDATE transactions SET account = :newName WHERE account = :oldName AND NOT (type IN ('Gasto', 'Tasa 0%') AND debtId IS NOT NULL)")
     int reassignAccountTransactions(String oldName,String newName);
     @androidx.room.Transaction default void updateAccount(Account value,String previousName){
         if(update(value)!=1)throw new IllegalStateException("La cuenta ya no está disponible");
@@ -72,6 +73,8 @@ public interface FinanceDao {
         applyPayment(payment.debtId, payment.amountCents, payment.occurredAt);
     }
     @androidx.room.Transaction default void recordCardPurchase(Transaction expense) {
+        Debt card=debtById(expense.debtId);
+        if(card==null||!"Tarjeta".equals(card.kind))throw new IllegalArgumentException("Selecciona una tarjeta");
         insert(expense);
         addToDebt(expense.debtId, expense.amountCents, expense.occurredAt);
     }
@@ -89,6 +92,10 @@ public interface FinanceDao {
     @androidx.room.Transaction default void editTransaction(Transaction changed) {
         Transaction current=transactionById(changed.id);
         if(current==null||!"confirmed".equals(current.status))throw new IllegalStateException("El movimiento ya no está disponible");
+        if("Tasa 0%".equals(changed.type) && ((changed.debtId==null&&!("Tasa 0%".equals(current.type)&&current.debtId==null))||
+            !(changed.installmentMonths==2||changed.installmentMonths==3||changed.installmentMonths==6||
+              changed.installmentMonths==12||changed.installmentMonths==18||changed.installmentMonths==24||changed.installmentMonths==36)))
+            throw new IllegalArgumentException("Elige una tarjeta y un plazo válido");
         boolean debtChanged=current.amountCents!=changed.amountCents
             ||!current.type.equals(changed.type)
             ||!java.util.Objects.equals(current.debtId,changed.debtId);
@@ -97,14 +104,14 @@ public interface FinanceDao {
             Debt same=debtById(current.debtId);
             if(same==null)throw new IllegalStateException("La deuda ya no está disponible");
             long delta=changed.amountCents-current.amountCents;
-            long balanceChange="Gasto".equals(changed.type)?delta:-delta;
+            long balanceChange=TransactionTypes.isExpense(changed.type)?delta:-delta;
             if(balanceChange<0&&same.openingBalanceCents< -balanceChange)
                 throw new IllegalArgumentException("El saldo actual no permite ese importe");
             if(balanceChange>0)addToDebt(same.id,balanceChange,System.currentTimeMillis());
             else if(balanceChange<0)applyPayment(same.id,-balanceChange,System.currentTimeMillis());
             update(changed);return;
         }
-        if(debtChanged&&current.debtId!=null&&("Pago de deuda".equals(current.type)||"Gasto".equals(current.type))){
+        if(debtChanged&&current.debtId!=null&&("Pago de deuda".equals(current.type)||TransactionTypes.isExpense(current.type))){
             Debt prior=debtById(current.debtId);
             if(prior==null)throw new IllegalStateException("La deuda original ya no está disponible");
             if("Pago de deuda".equals(current.type))addToDebt(prior.id,current.amountCents,System.currentTimeMillis());
@@ -119,7 +126,7 @@ public interface FinanceDao {
             if("Pago de deuda".equals(changed.type)){
                 if(changed.amountCents>target.openingBalanceCents)throw new IllegalArgumentException("El pago supera el saldo de la deuda");
                 applyPayment(target.id,changed.amountCents,System.currentTimeMillis());
-            }else if("Gasto".equals(changed.type)){
+            }else if(TransactionTypes.isExpense(changed.type)){
                 if(!"Tarjeta".equals(target.kind))throw new IllegalArgumentException("Selecciona una tarjeta");
                 addToDebt(target.id,changed.amountCents,System.currentTimeMillis());
             }else throw new IllegalArgumentException("El ingreso no puede vincularse a una deuda");
@@ -128,7 +135,7 @@ public interface FinanceDao {
     }
     @androidx.room.Transaction default void removeTransaction(Transaction value) {
         if (value.debtId != null && "Pago de deuda".equals(value.type)) addToDebt(value.debtId, value.amountCents, System.currentTimeMillis());
-        if (value.debtId != null && "Gasto".equals(value.type)) applyPayment(value.debtId, value.amountCents, System.currentTimeMillis());
+        if (TransactionTypes.isCardPurchase(value.type,value.debtId)) applyPayment(value.debtId, value.amountCents, System.currentTimeMillis());
         delete(value);
     }
 }

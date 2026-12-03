@@ -21,4 +21,11 @@ public class BalanceTotalsTest {
         assertEquals(4500, BalanceTotals.available(Arrays.asList(savings),
             Arrays.asList(cashExpense, cardPurchase, payment), 2, ZoneId.of("UTC")));
     }
+    @Test public void zeroInterestPurchaseDoesNotReduceCashBeforeCardPayment(){
+        Account savings=new Account();savings.openingBalanceCents=20000;
+        Transaction purchase=movement("Tasa 0%",12000,7L);purchase.installmentMonths=12;
+        Transaction payment=movement("Pago de deuda",1000,7L);
+        assertEquals(19000,BalanceTotals.available(Arrays.asList(savings),
+            Arrays.asList(purchase,payment),2,ZoneId.of("UTC")));
+    }
 }
