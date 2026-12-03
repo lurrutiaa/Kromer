@@ -48,7 +48,8 @@ public final class BackupJson {
             row.put("amountCents",t.amountCents);row.put("type",nullable(t.type));row.put("category",nullable(t.category));
             row.put("description",nullable(t.description));row.put("note",nullable(t.note));row.put("account",nullable(t.account));row.put("source",nullable(t.source));
             row.put("status",nullable(t.status));row.put("debtId",t.debtId==null?JSONObject.NULL:t.debtId);
-            row.put("applyLegalDeductions",t.applyLegalDeductions);row.put("sourceKey",nullable(t.sourceKey));transactionRows.put(row);
+            row.put("applyLegalDeductions",t.applyLegalDeductions);row.put("sourceKey",nullable(t.sourceKey));
+            row.put("installmentMonths",t.installmentMonths);transactionRows.put(row);
         }
         root.put("transactions",transactionRows);return root.toString();
     }
@@ -80,6 +81,7 @@ public final class BackupJson {
             boolean found=false;for(Debt parent:debts)if(parent.id==d.parentCardId&&"Tarjeta".equals(parent.kind)){found=true;break;}
             if(!found||!"Extra-financiamiento".equals(d.kind))throw new JSONException("Extra-financiamiento sin tarjeta en el respaldo");
         }
+        Set<Long> cardIds=new HashSet<>();for(Debt debt:debts)if("Tarjeta".equals(debt.kind))cardIds.add(debt.id);
         List<Transaction> transactions=new ArrayList<>();Set<Long> transactionIds=new HashSet<>();
         for(int i=0;i<transactionRows.length();i++){
             JSONObject row=transactionRows.getJSONObject(i);Transaction t=new Transaction();t.id=row.getLong("id");
@@ -89,9 +91,12 @@ public final class BackupJson {
             t.description=row.getString("description");t.note=optional(row,"note");t.account=optional(row,"account");
             t.source=optional(row,"source");t.status=row.getString("status");
             t.debtId=row.isNull("debtId")?null:row.getLong("debtId");t.applyLegalDeductions=row.optBoolean("applyLegalDeductions",false);
-            t.sourceKey=optional(row,"sourceKey");
+            t.sourceKey=optional(row,"sourceKey");t.installmentMonths=row.optInt("installmentMonths",0);
             if(t.id<=0||!transactionIds.add(t.id)||t.occurredAt<=0||t.amountCents<=0||t.description.trim().isEmpty()
-                ||!(t.type.equals("Gasto")||t.type.equals("Ingreso")||t.type.equals("Pago de deuda")||t.type.equals("Transferencia"))
+                ||!(t.type.equals("Gasto")||t.type.equals("Ingreso")||t.type.equals("Pago de deuda")||t.type.equals("Transferencia")||t.type.equals("Tasa 0%"))
+                ||(t.type.equals("Tasa 0%")&&!validInstallmentMonths(t.installmentMonths))
+                ||(t.type.equals("Tasa 0%")&&t.debtId!=null&&!cardIds.contains(t.debtId))
+                ||(!t.type.equals("Tasa 0%")&&t.installmentMonths!=0)
                 ||!(t.status.equals("confirmed")||t.status.equals("draft"))||(t.debtId!=null&&!debtIds.contains(t.debtId)))
                 throw new JSONException("Movimiento inválido en el respaldo");
             transactions.add(t);
@@ -106,5 +111,8 @@ public final class BackupJson {
                     throw new JSONException("Cuenta inválida en el respaldo");accounts.add(a);
             }}
         return new Snapshot(transactions,debts,accounts,root.getJSONObject("settings"));
+    }
+    private static boolean validInstallmentMonths(int months){
+        return months==2||months==3||months==6||months==12||months==18||months==24||months==36;
     }
 }

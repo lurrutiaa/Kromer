@@ -23,7 +23,7 @@ public final class BudgetAlerts {
         for(Map.Entry<String,Long> entry:limits.entrySet()){
             long limit=entry.getValue();if(limit<=0)continue;
             long spent=0;
-            for(Transaction t:transactions)if("confirmed".equals(t.status)&&"Gasto".equals(t.type)
+            for(Transaction t:transactions)if("confirmed".equals(t.status)&&TransactionTypes.isExpense(t.type)
                 &&entry.getKey().equals(t.category)&&PeriodTotals.matches(t,month,false,zone))spent+=t.amountCents;
             if(spent*100.0/limit>=threshold)result.add(new Alert(entry.getKey(),spent,limit));
         }

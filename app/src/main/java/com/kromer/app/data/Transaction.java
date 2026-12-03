@@ -18,4 +18,5 @@ public class Transaction {
     public String status;
     public Long debtId;
     public boolean applyLegalDeductions;
+    public int installmentMonths;
 }

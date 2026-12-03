@@ -6,6 +6,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.view.View;
+import android.view.MotionEvent;
 import com.kromer.app.R;
 
 public class SpendingPieView extends View {
@@ -16,6 +17,7 @@ public class SpendingPieView extends View {
     private int[] colors=new int[0];
     private long total;
     private int movementCount;
+    private java.util.function.IntConsumer onCategoryClick;
 
     public SpendingPieView(Context context){super(context);bodyFont=getResources().getFont(R.font.amulya_regular);titleFont=getResources().getFont(R.font.hind_bold);palette=new UiPalette(context);}
     public void setData(long[] values,int[] colors,int movementCount){
@@ -25,6 +27,27 @@ public class SpendingPieView extends View {
         setContentDescription(total==0?"Sin gastos en el mes":"Distribución de gastos por categoría");
         invalidate();
     }
+    public void setOnCategoryClickListener(java.util.function.IntConsumer listener){
+        onCategoryClick=listener;setClickable(listener!=null);
+    }
+    @Override public boolean onTouchEvent(MotionEvent event){
+        if(onCategoryClick==null||total<=0)return super.onTouchEvent(event);
+        if(event.getAction()==MotionEvent.ACTION_DOWN)return true;
+        if(event.getAction()!=MotionEvent.ACTION_UP)return super.onTouchEvent(event);
+        float dx=event.getX()-getWidth()/2f,dy=event.getY()-getHeight()/2f;
+        float radius=Math.min(getWidth(),getHeight())*.35f;
+        float distance=(float)Math.hypot(dx,dy);
+        float tolerance=22*getResources().getDisplayMetrics().density;
+        if(Math.abs(distance-radius)>tolerance)return true;
+        float angle=((float)Math.toDegrees(Math.atan2(dy,dx))+90+360)%360;
+        float end=0;
+        for(int i=0;i<values.length;i++){
+            end+=360f*values[i]/total;
+            if(angle<end){performClick();onCategoryClick.accept(i);break;}
+        }
+        return true;
+    }
+    @Override public boolean performClick(){super.performClick();return true;}
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);
         float density=getResources().getDisplayMetrics().density;

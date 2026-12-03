@@ -8,7 +8,7 @@ import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.annotation.NonNull;
 
-@Database(entities = {Transaction.class, Debt.class, Account.class}, version = 13, exportSchema = false)
+@Database(entities = {Transaction.class, Debt.class, Account.class}, version = 14, exportSchema = false)
 public abstract class FinanceDatabase extends RoomDatabase {
     private static volatile FinanceDatabase instance;
     private static final Migration MIGRATION_1_2 = new Migration(1, 2) {
@@ -81,11 +81,16 @@ public abstract class FinanceDatabase extends RoomDatabase {
             db.execSQL("UPDATE transactions SET category = 'Otros' WHERE trim(category) = 'Servicios electrónicos' COLLATE NOCASE");
         }
     };
+    private static final Migration MIGRATION_13_14 = new Migration(13, 14) {
+        @Override public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE transactions ADD COLUMN installmentMonths INTEGER NOT NULL DEFAULT 0");
+        }
+    };
     public abstract FinanceDao financeDao();
     public static FinanceDatabase get(Context context) {
         if (instance == null) synchronized (FinanceDatabase.class) {
             if (instance == null) instance = Room.databaseBuilder(context.getApplicationContext(), FinanceDatabase.class, "kromer.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13).build();
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14).build();
         }
         return instance;
     }
