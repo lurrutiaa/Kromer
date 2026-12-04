@@ -99,6 +99,6 @@ jobs:
           gh release create "v0.1.${GITHUB_RUN_NUMBER}" dist/Klazz.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Klazz" \
+            --title "Klazz v0.1.${GITHUB_RUN_NUMBER}" \
             --generate-notes \
             --latest
