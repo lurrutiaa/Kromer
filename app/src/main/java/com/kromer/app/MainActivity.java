@@ -43,6 +43,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import com.kromer.app.data.Debt;
 import com.kromer.app.data.Account;
 import com.kromer.app.data.BackupJson;
+import com.kromer.app.data.BackupDateFormatter;
 import com.kromer.app.data.BankSmsImporter;
 import com.kromer.app.data.Transaction;
 import com.kromer.app.finance.BankMessageParser;
@@ -2521,10 +2522,11 @@ public class MainActivity extends AppCompatActivity {
             JSONArray found=backups;Exception result=failure;runOnUiThread(()->{
                 if(result!=null){Toast.makeText(this,"No se pudieron cargar: "+result.getMessage(),Toast.LENGTH_LONG).show();return;}
                 if(found.length()==0){Toast.makeText(this,"No hay respaldos guardados",Toast.LENGTH_LONG).show();return;}
-                String[] labels=new String[found.length()];
+                String[] labels=new String[Math.min(2,found.length())];
                 for(int i=0;i<labels.length;i++){
                     JSONObject item=found.optJSONObject(i);String date=item.optString("createdAt","");
-                    labels[i]=date.length()>=16?date.substring(0,16).replace('T',' ')+" UTC":"Respaldo "+(i+1);
+                    try{labels[i]=BackupDateFormatter.format(date);}
+                    catch(RuntimeException invalidDate){labels[i]="Respaldo "+(i+1);}
                 }
                 showDialog(titledDialog("Restaurar respaldo").setItems(labels,(dialog,which)->{
                     String id=found.optJSONObject(which).optString("id","");downloadCloudBackup(id);
