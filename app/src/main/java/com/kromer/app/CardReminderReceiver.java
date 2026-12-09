@@ -58,7 +58,7 @@ public class CardReminderReceiver extends BroadcastReceiver {
         Notification.InboxStyle style=new Notification.InboxStyle();
         for(String notice:notices)style.addLine(notice);
         Notification notice=new Notification.Builder(context,CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_klazz_notification)
             .setContentTitle("Recordatorio de tarjetas")
             .setContentText(notices.size()==1?notices.get(0):notices.size()+" tarjetas con fechas importantes")
             .setStyle(style).setContentIntent(action).setAutoCancel(true).build();

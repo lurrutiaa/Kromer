@@ -25,9 +25,19 @@ public final class BalanceTotals {
             } else if ("Pago de deuda".equals(transaction.type)
                 || ("Gasto".equals(transaction.type) && transaction.debtId == null)) {
                 balance -= transaction.amountCents;
+            } else if ("Transferencia".equals(transaction.type) && transaction.transferToAccount != null) {
+                boolean originExists = hasAccount(accounts, transaction.account);
+                boolean destinationExists = hasAccount(accounts, transaction.transferToAccount);
+                if (originExists && !destinationExists) balance -= transaction.amountCents;
+                if (!originExists && destinationExists) balance += transaction.amountCents;
             }
         }
         for (long gross : salaries.values()) balance -= LegalDeductions.calculate(gross).totalCents;
         return balance;
+    }
+
+    private static boolean hasAccount(List<Account> accounts, String name) {
+        for (Account account : accounts) if (account.name.equals(name)) return true;
+        return false;
     }
 }
