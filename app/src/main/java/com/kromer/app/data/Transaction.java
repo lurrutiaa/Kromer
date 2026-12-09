@@ -13,6 +13,7 @@ public class Transaction {
     public String description;
     public String note;
     public String account;
+    public String transferToAccount;
     public String source;
     public String sourceKey;
     public String status;

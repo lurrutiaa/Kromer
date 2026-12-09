@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import com.kromer.app.finance.ExpenseCategories;
 
 public final class BackupJson {
     private BackupJson() {}
@@ -46,7 +47,8 @@ public final class BackupJson {
         for(Transaction t:transactions){
             JSONObject row=new JSONObject();row.put("id",t.id);row.put("occurredAt",t.occurredAt);
             row.put("amountCents",t.amountCents);row.put("type",nullable(t.type));row.put("category",nullable(t.category));
-            row.put("description",nullable(t.description));row.put("note",nullable(t.note));row.put("account",nullable(t.account));row.put("source",nullable(t.source));
+            row.put("description",nullable(t.description));row.put("note",nullable(t.note));row.put("account",nullable(t.account));
+            row.put("transferToAccount",nullable(t.transferToAccount));row.put("source",nullable(t.source));
             row.put("status",nullable(t.status));row.put("debtId",t.debtId==null?JSONObject.NULL:t.debtId);
             row.put("applyLegalDeductions",t.applyLegalDeductions);row.put("sourceKey",nullable(t.sourceKey));
             row.put("installmentMonths",t.installmentMonths);transactionRows.put(row);
@@ -87,8 +89,9 @@ public final class BackupJson {
             JSONObject row=transactionRows.getJSONObject(i);Transaction t=new Transaction();t.id=row.getLong("id");
             t.occurredAt=row.getLong("occurredAt");t.amountCents=row.getLong("amountCents");t.type=row.getString("type");
             t.category=optional(row,"category");
-            if(t.category!=null&&t.category.trim().equalsIgnoreCase("Servicios electrónicos"))t.category="Otros";
+            if(t.category!=null)t.category=ExpenseCategories.current(t.category);
             t.description=row.getString("description");t.note=optional(row,"note");t.account=optional(row,"account");
+            t.transferToAccount=optional(row,"transferToAccount");
             t.source=optional(row,"source");t.status=row.getString("status");
             t.debtId=row.isNull("debtId")?null:row.getLong("debtId");t.applyLegalDeductions=row.optBoolean("applyLegalDeductions",false);
             t.sourceKey=optional(row,"sourceKey");t.installmentMonths=row.optInt("installmentMonths",0);
@@ -97,7 +100,8 @@ public final class BackupJson {
                 ||(t.type.equals("Tasa 0%")&&!validInstallmentMonths(t.installmentMonths))
                 ||(t.type.equals("Tasa 0%")&&t.debtId!=null&&!cardIds.contains(t.debtId))
                 ||(!t.type.equals("Tasa 0%")&&t.installmentMonths!=0)
-                ||!(t.status.equals("confirmed")||t.status.equals("draft"))||(t.debtId!=null&&!debtIds.contains(t.debtId)))
+                ||!(t.status.equals("confirmed")||t.status.equals("draft"))||(t.debtId!=null&&!debtIds.contains(t.debtId))
+                ||(t.transferToAccount!=null&&(!"Transferencia".equals(t.type)||t.account==null||t.account.equals(t.transferToAccount))))
                 throw new JSONException("Movimiento inválido en el respaldo");
             transactions.add(t);
         }

@@ -28,4 +28,21 @@ public class BalanceTotalsTest {
         assertEquals(19000,BalanceTotals.available(Arrays.asList(savings),
             Arrays.asList(purchase,payment),2,ZoneId.of("UTC")));
     }
+    @Test public void ownTransferMovesMoneyWithoutCreatingIncomeOrExpense(){
+        Account origin=new Account();origin.name="Origen";origin.openingBalanceCents=20000;
+        Account destination=new Account();destination.name="Destino";destination.openingBalanceCents=5000;
+        Transaction transfer=movement("Transferencia",7000,null);
+        transfer.account="Origen";transfer.transferToAccount="Destino";
+        assertEquals(13000,AccountBalances.current(origin,Arrays.asList(transfer),ZoneId.of("UTC")));
+        assertEquals(12000,AccountBalances.current(destination,Arrays.asList(transfer),ZoneId.of("UTC")));
+        assertEquals(25000,BalanceTotals.available(Arrays.asList(origin,destination),
+            Arrays.asList(transfer),2,ZoneId.of("UTC")));
+    }
+    @Test public void removingOneAccountLeavesOnlyTheOtherSideInAvailableBalance(){
+        Account destination=new Account();destination.name="Destino";destination.openingBalanceCents=5000;
+        Transaction transfer=movement("Transferencia",7000,null);
+        transfer.account="Cuenta eliminada · Origen";transfer.transferToAccount="Destino";
+        assertEquals(12000,BalanceTotals.available(Arrays.asList(destination),
+            Arrays.asList(transfer),2,ZoneId.of("UTC")));
+    }
 }

@@ -8,7 +8,7 @@ import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.annotation.NonNull;
 
-@Database(entities = {Transaction.class, Debt.class, Account.class}, version = 14, exportSchema = false)
+@Database(entities = {Transaction.class, Debt.class, Account.class}, version = 15, exportSchema = false)
 public abstract class FinanceDatabase extends RoomDatabase {
     private static volatile FinanceDatabase instance;
     private static final Migration MIGRATION_1_2 = new Migration(1, 2) {
@@ -86,11 +86,21 @@ public abstract class FinanceDatabase extends RoomDatabase {
             db.execSQL("ALTER TABLE transactions ADD COLUMN installmentMonths INTEGER NOT NULL DEFAULT 0");
         }
     };
+    private static final Migration MIGRATION_14_15 = new Migration(14, 15) {
+        @Override public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE transactions ADD COLUMN transferToAccount TEXT");
+            db.execSQL("UPDATE transactions SET category = 'Supermercado' WHERE category = 'Alimentación'");
+            db.execSQL("UPDATE transactions SET category = 'Vivienda y hogar' WHERE category = 'Servicios del hogar'");
+            db.execSQL("UPDATE transactions SET category = 'Telefonía' WHERE category = 'Comunicaciones'");
+            db.execSQL("UPDATE transactions SET category = 'Compras' WHERE category = 'Compras y entretenimiento'");
+            db.execSQL("UPDATE transactions SET category = 'Otros' WHERE category = 'Servicios electrónicos'");
+        }
+    };
     public abstract FinanceDao financeDao();
     public static FinanceDatabase get(Context context) {
         if (instance == null) synchronized (FinanceDatabase.class) {
             if (instance == null) instance = Room.databaseBuilder(context.getApplicationContext(), FinanceDatabase.class, "kromer.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14).build();
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15).build();
         }
         return instance;
     }
