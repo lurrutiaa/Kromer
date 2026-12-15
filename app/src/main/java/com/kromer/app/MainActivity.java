@@ -51,6 +51,7 @@ import com.kromer.app.finance.BankMessageParser;
 import com.kromer.app.finance.AccountBalances;
 import com.kromer.app.finance.BalanceTotals;
 import com.kromer.app.finance.CardBilling;
+import com.kromer.app.finance.CardInstallments;
 import com.kromer.app.finance.BudgetAlerts;
 import com.kromer.app.finance.DebtPlanning;
 import com.kromer.app.finance.LegalDeductions;
@@ -1865,6 +1866,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout art=column();sheet.addView(art,new LinearLayout.LayoutParams(dp(196),-2));
         cardFace(art,d,122);gap(sheet,16);
         long used=Math.max(0,d.openingBalanceCents),limit=Math.max(0,d.limitOrOriginalCents);
+        CardInstallments.Summary installments=CardInstallments.forCard(d,transactions,ZoneId.systemDefault());
         long available=Math.max(0,limit-used);
         LinearLayout summary=card(sheet,palette.surfaceLow,BORDER);
         summary.setPadding(dp(14),dp(13),dp(14),dp(13));
@@ -1898,9 +1900,32 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout info=card(sheet,CARD,BORDER);
         info.setPadding(dp(14),dp(12),dp(14),dp(12));
         cardDetailRow(info,"Límite de crédito",money(limit),true);
-        cardDetailRow(info,"Saldo revolvente",money(Math.max(0,used-d.committedPaymentCents)),true);
+        cardDetailRow(info,"Saldo revolvente",money(installments.revolvingCents),true);
+        if(installments.installmentCents>0)cardDetailRow(info,"Compras a tasa 0%",money(installments.installmentCents),true);
         cardDetailRow(info,"Comprometido a pagar",money(d.committedPaymentCents),true);
         cardDetailRow(info,"Tasa de interés anual",percent(d.annualInterestRateBps),false);
+        if(!installments.purchases.isEmpty()){
+            gap(sheet,12);
+            LinearLayout installmentBox=card(sheet,CARD,BORDER);
+            installmentBox.setPadding(dp(14),dp(12),dp(14),dp(12));
+            add(installmentBox,text("Compras a tasa 0%",15,WHITE,true));gap(installmentBox,9);
+            for(CardInstallments.Purchase purchase:installments.purchases){
+                LinearLayout line=row();
+                LinearLayout labels=column();
+                add(labels,text(purchase.description,13,WHITE,true));gap(labels,2);
+                add(labels,text(purchase.months+" meses · Monto "+money(purchase.originalCents),11,MUTED,false));
+                add(labels,text("Cuota "+money(purchase.monthlyCents)+" al mes",11,MUTED,false));
+                line.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+                LinearLayout pending=column();pending.setGravity(Gravity.RIGHT);
+                TextView pendingLabel=text("PENDIENTE",10,MUTED,true);pendingLabel.setGravity(Gravity.RIGHT);
+                add(pending,pendingLabel);
+                TextView remaining=text(money(purchase.remainingCents),13,WHITE,true);
+                remaining.setGravity(Gravity.RIGHT);add(pending,remaining);
+                line.addView(pending);add(installmentBox,line);
+                gap(installmentBox,8);
+            }
+            add(installmentBox,text("Saldo estimado según los pagos registrados. Confirma las cuotas con tu estado de cuenta.",11,MUTED,false));
+        }
         gap(sheet,4);
         AlertDialog[] openSheet={null};
         int extraCount=0;
@@ -2196,6 +2221,12 @@ public class MainActivity extends AppCompatActivity {
             if(existing==null)model.add(debt);else model.update(debt);dialog.dismiss();
         });
     }
+    private static final class StrategyPaymentRow {
+        final Debt debt;
+        long amountCents;
+        int payoffMonth;
+        StrategyPaymentRow(Debt debt){this.debt=debt;}
+    }
     private void debtStrategies(){
         LinearLayout plan=card(content,CARD,BORDER);
         plan.setPadding(dp(16),dp(16),dp(16),dp(16));
@@ -2208,7 +2239,19 @@ public class MainActivity extends AppCompatActivity {
             value->{debtStrategy=Integer.parseInt(value);render();},44,true);
         gap(plan,12);
         long salaryCap=settings.monthlySalaryCents()>0?settings.monthlyDebtCapCents():0;
-        DebtPlanning.Plan suggestion=DebtPlanning.planWithinBudget(debts,debtStrategy,salaryCap);
+        List<Debt> strategyDebts=DebtPlanning.separateCardInstallments(
+            DebtPlanning.strategyDebts(debts,settings.includePersonalLoansInStrategies()),transactions,ZoneId.systemDefault());
+        DebtPlanning.Plan suggestion=DebtPlanning.planWithinBudget(strategyDebts,debtStrategy,salaryCap);
+        LinkedHashMap<Long,StrategyPaymentRow> paymentRows=new LinkedHashMap<>();
+        for(DebtPlanning.PaymentSuggestion payment:suggestion.payments){
+            Debt displayDebt=payment.debt;
+            if("Cuota 0%".equals(displayDebt.kind)&&displayDebt.parentCardId!=null)
+                for(Debt card:debts)if(card.id==displayDebt.parentCardId){displayDebt=card;break;}
+            StrategyPaymentRow row=paymentRows.get(displayDebt.id);
+            if(row==null){row=new StrategyPaymentRow(displayDebt);paymentRows.put(displayDebt.id,row);}
+            row.amountCents+=payment.amountCents;
+            row.payoffMonth=Math.max(row.payoffMonth,payment.payoffMonth);
+        }
         if(settings.monthlySalaryCents()==0){
             add(plan,text("Configura tu salario en Ajustes para calcular pagos dentro del porcentaje elegido.",12,MUTED,false));gap(plan,12);
         }else{
@@ -2217,8 +2260,8 @@ public class MainActivity extends AppCompatActivity {
                 add(plan,text("Este monto no cubre los pagos mínimos estimados. Revisa los importes con tu banco.",12,RED,false));gap(plan,12);
             }
         }
-        long total=0;for(Debt item:debts)if(item.openingBalanceCents>0)total+=item.openingBalanceCents;
-        LinearLayout stats=row();LinearLayout totalBox=planMetric("Deuda total",money(total),WHITE);
+        long total=0;for(Debt item:strategyDebts)if(item.openingBalanceCents>0)total+=item.openingBalanceCents;
+        LinearLayout stats=row();LinearLayout totalBox=planMetric("Deuda a liquidar",money(total),WHITE);
         LinearLayout monthlyBox=planMetric("Sugerido al mes",money(suggestion.monthlyTotalCents),palette.secondary);
         stats.addView(totalBox,new LinearLayout.LayoutParams(0,-2,1));
         LinearLayout.LayoutParams ml=new LinearLayout.LayoutParams(0,-2,1);ml.leftMargin=dp(8);stats.addView(monthlyBox,ml);
@@ -2231,17 +2274,18 @@ public class MainActivity extends AppCompatActivity {
         }
         add(plan,text("PAGOS SUGERIDOS ESTE MES",11,MUTED,true));gap(plan,8);
         if(suggestion.payments.isEmpty()){
-            if(suggestion.affordable)add(plan,text("Añade una tarjeta o un préstamo con saldo para ver tu plan.",13,MUTED,false));
+            if(suggestion.affordable)add(plan,text("Añade una deuda incluida en la estrategia con saldo para ver tu plan.",13,MUTED,false));
             else add(plan,text("No hay una propuesta dentro del límite de salario configurado.",13,MUTED,false));
             return;
         }
-        if(suggestion.payments.size()==1){add(plan,text("Solo hay una deuda activa: las tres estrategias coinciden hasta que registres otra.",12,MUTED,false));gap(plan,8);}
-        for(int i=0;i<suggestion.payments.size();i++){
-            DebtPlanning.PaymentSuggestion payment=suggestion.payments.get(i);Debt d=payment.debt;
+        if(paymentRows.size()==1){add(plan,text("Solo hay una deuda activa: las tres estrategias coinciden hasta que registres otra.",12,MUTED,false));gap(plan,8);}
+        int position=0;
+        for(StrategyPaymentRow payment:paymentRows.values()){
+            Debt d=payment.debt;
             LinearLayout item=column();item.setPadding(dp(12),dp(10),dp(12),dp(10));
             item.setBackground(shape(palette.surfaceHigh,BORDER,12));
             LinearLayout.LayoutParams itemLp=new LinearLayout.LayoutParams(-1,-2);itemLp.bottomMargin=dp(8);plan.addView(item,itemLp);
-            LinearLayout paymentLine=row();paymentLine.addView(text("#"+(i+1)+" "+debtLabel(d),13,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
+            LinearLayout paymentLine=row();paymentLine.addView(text("#"+(++position)+" "+debtLabel(d),13,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
             paymentLine.addView(text(money(payment.amountCents),13,palette.secondary,true));add(item,paymentLine);gap(item,2);
             LinearLayout payoffLine=row();
             payoffLine.addView(text("Saldo "+money(d.openingBalanceCents),11,MUTED,false),
@@ -2856,6 +2900,13 @@ public class MainActivity extends AppCompatActivity {
                 settings.setDebtSalaryPercent(bar.getProgress());render();
             }
         });add(salary,debtPercent);
+        gap(salary,12);
+        add(salary,button("Incluir préstamos personales: "+(settings.includePersonalLoansInStrategies()?"Sí":"No"),
+            palette.surfaceHigh,WHITE,()->{
+                settings.setIncludePersonalLoansInStrategies(!settings.includePersonalLoansInStrategies());render();
+            }));
+        gap(salary,6);
+        add(salary,text("Por defecto, los préstamos quedan fuera del plan porque tienen su propia cuota mensual.",12,MUTED,false));
         LinearLayout reminders=settingsSection("reminders","Recordatorios de tarjetas");
         if(Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
             add(reminders,button("Permitir notificaciones",palette.surfaceHigh,WHITE,

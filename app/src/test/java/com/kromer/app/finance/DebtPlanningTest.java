@@ -25,6 +25,18 @@ public class DebtPlanningTest {
         assertEquals(2, DebtPlanning.priority(Arrays.asList(small, large), DebtPlanning.RELEASE_PAYMENT).get(0).id);
     }
 
+    @Test public void personalLoansAreExcludedUnlessEnabled(){
+        Debt card=debt(1,50000,3000),loan=debt(2,100000,1200),extra=debt(3,20000,1200);
+        loan.kind="Préstamo";loan.monthlyPaymentCents=10000;
+        extra.kind="Extra-financiamiento";
+        assertEquals(2,DebtPlanning.strategyDebts(Arrays.asList(card,loan,extra),false).size());
+        assertEquals(3,DebtPlanning.strategyDebts(Arrays.asList(card,loan,extra),true).size());
+        DebtPlanning.Plan excluded=DebtPlanning.planWithinBudget(
+            DebtPlanning.strategyDebts(Arrays.asList(card,loan,extra),false),DebtPlanning.AVALANCHE,20000);
+        assertEquals(2,excluded.payments.size());
+        assertTrue(excluded.payments.stream().noneMatch(payment->"Préstamo".equals(payment.debt.kind)));
+    }
+
     @Test public void suggestedPlanIgnoresCommittedAmountsAndPaysOffByTarget(){
         Debt small=debt(1,20000,1000),expensive=debt(2,80000,4200);
         DebtPlanning.Plan avalanche=DebtPlanning.plan(Arrays.asList(small,expensive),DebtPlanning.AVALANCHE,12);

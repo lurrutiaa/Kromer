@@ -20,6 +20,10 @@ import java.util.List;
 
 public class CardReminderReceiver extends BroadcastReceiver {
     private static final String CHANNEL="card_dates";
+    private static final class ReminderNotice {
+        final String title,body;
+        ReminderNotice(String title,String body){this.title=title;this.body=body;}
+    }
 
     @Override public void onReceive(Context context,Intent intent){
         int hour=intent.getIntExtra("hour",-1);
@@ -40,13 +44,13 @@ public class CardReminderReceiver extends BroadcastReceiver {
         String key="card_reminder_"+today+"_"+hour;
         android.content.SharedPreferences sent=context.getSharedPreferences("kromer_notifications",Context.MODE_PRIVATE);
         if(sent.getBoolean(key,false))return;
-        List<String> notices=new ArrayList<>();
+        List<ReminderNotice> notices=new ArrayList<>();
         for(Debt debt:FinanceDatabase.get(context).financeDao().listDebts()){
             if(!"Tarjeta".equals(debt.kind)||debt.cutDay<=0)continue;
-            String event=CardBilling.reminder(debt.cutDay,today,debt.paymentDueDate);
-            if(event!=null&&event.startsWith("Pago")&&debt.openingBalanceCents<=0)continue;
-            if(event!=null){String name=debt.alias==null||debt.alias.isEmpty()?debt.name:debt.alias;
-                notices.add(name+": "+event);}
+            CardBilling.Reminder event=CardBilling.reminder(debt.cutDay,today,debt.paymentDueDate);
+            if(event==null||(event.event!=CardBilling.Reminder.AFTER_CUT&&debt.openingBalanceCents<=0))continue;
+            String name=debt.alias==null||debt.alias.isEmpty()?debt.name:debt.alias;
+            notices.add(new ReminderNotice(event.title(name),event.body()));
         }
         if(notices.isEmpty())return;
         NotificationManager manager=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -55,14 +59,17 @@ public class CardReminderReceiver extends BroadcastReceiver {
             "Fechas de tarjetas",NotificationManager.IMPORTANCE_DEFAULT));
         Intent open=new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent action=PendingIntent.getActivity(context,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        Notification.InboxStyle style=new Notification.InboxStyle();
-        for(String notice:notices)style.addLine(notice);
-        Notification notice=new Notification.Builder(context,CHANNEL)
+        Notification.Builder builder=new Notification.Builder(context,CHANNEL)
             .setSmallIcon(R.drawable.ic_klazz_notification)
-            .setContentTitle("Recordatorio de tarjetas")
-            .setContentText(notices.size()==1?notices.get(0):notices.size()+" tarjetas con fechas importantes")
-            .setStyle(style).setContentIntent(action).setAutoCancel(true).build();
-        manager.notify(hour,notice);
+            .setContentTitle(notices.get(0).title)
+            .setContentText(notices.get(0).body)
+            .setContentIntent(action).setAutoCancel(true);
+        if(notices.size()>1){
+            Notification.InboxStyle style=new Notification.InboxStyle();
+            for(ReminderNotice notice:notices)style.addLine(notice.title+" · "+notice.body);
+            builder.setStyle(style);
+        }
+        manager.notify(hour,builder.build());
         sent.edit().putBoolean(key,true).apply();
     }
 }

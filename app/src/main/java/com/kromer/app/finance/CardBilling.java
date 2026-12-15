@@ -2,6 +2,8 @@ package com.kromer.app.finance;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 public final class CardBilling {
     private CardBilling() {}
@@ -14,6 +16,19 @@ public final class CardBilling {
             this.cutDate=cutDate;
             this.dueDate=exactDueDate==null?cutDate.plusDays(20):exactDueDate;
             this.estimated=exactDueDate==null;
+        }
+    }
+
+    public static final class Reminder {
+        public static final int AFTER_CUT=0, WEEK_BEFORE_DUE=1, DAY_BEFORE_DUE=2, DUE_TODAY=3;
+        public final int event;
+        public final LocalDate dueDate;
+        private Reminder(int event,LocalDate dueDate){this.event=event;this.dueDate=dueDate;}
+        public String title(String cardName){
+            return (event==AFTER_CUT?"Fecha de corte tarjeta ":"Fecha de pago tarjeta ")+cardName;
+        }
+        public String body(){
+            return "Fecha máxima de pago: "+dueDate.format(DateTimeFormatter.ofPattern("d MMM yyyy",new Locale("es","SV")));
         }
     }
 
@@ -49,10 +64,10 @@ public final class CardBilling {
         }
         return cut;
     }
-    public static String reminder(int cutDay,LocalDate today){
+    public static Reminder reminder(int cutDay,LocalDate today){
         return reminder(cutDay,today,null);
     }
-    public static String reminder(int cutDay,LocalDate today,String exactDueDate){
+    public static Reminder reminder(int cutDay,LocalDate today,String exactDueDate){
         if(cutDay<1||cutDay>31)return null;
         LocalDate exact=parseExactDate(exactDueDate);
         YearMonth month=YearMonth.from(today);
@@ -60,9 +75,10 @@ public final class CardBilling {
             YearMonth candidate=month.plusMonths(offset);
             LocalDate cut=candidate.atDay(Math.min(cutDay,candidate.lengthOfMonth()));
             Cycle cycle=new Cycle(cut,belongsToCut(exact,cut)?exact:null);
-            if(cycle.dueDate.equals(today))return cycle.estimated?"Pago estimado hoy":"Pago vence hoy";
-            if(cycle.dueDate.minusDays(1).equals(today))return cycle.estimated?"Pago estimado mañana":"Pago vence mañana";
-            if(cycle.cutDate.equals(today))return "Corte de tarjeta hoy";
+            if(cycle.dueDate.equals(today))return new Reminder(Reminder.DUE_TODAY,cycle.dueDate);
+            if(cycle.dueDate.minusDays(1).equals(today))return new Reminder(Reminder.DAY_BEFORE_DUE,cycle.dueDate);
+            if(cycle.dueDate.minusDays(7).equals(today))return new Reminder(Reminder.WEEK_BEFORE_DUE,cycle.dueDate);
+            if(cycle.cutDate.plusDays(1).equals(today))return new Reminder(Reminder.AFTER_CUT,cycle.dueDate);
         }
         return null;
     }
