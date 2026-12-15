@@ -84,6 +84,16 @@ public interface FinanceDao {
         insert(expense);
         addToDebt(expense.debtId, expense.amountCents, expense.occurredAt);
     }
+    @androidx.room.Transaction default void recordCardCredit(Transaction credit) {
+        Debt card=debtById(credit.debtId);
+        if(card==null||!"Tarjeta".equals(card.kind))throw new IllegalArgumentException("La tarjeta ya no está disponible");
+        if(credit.amountCents<=0||credit.amountCents>card.openingBalanceCents)
+            throw new IllegalArgumentException("El descuento supera el saldo de la tarjeta");
+        if(credit.sourceKey!=null&&countSourceKey(credit.sourceKey)>0)
+            throw new IllegalArgumentException("Ya registraste el descuento de este mes");
+        insert(credit);
+        applyPayment(card.id,credit.amountCents,credit.occurredAt);
+    }
     @androidx.room.Transaction default boolean confirmBankDraft(Transaction reviewed) {
         Transaction current=transactionById(reviewed.id);
         if(current==null||!"draft".equals(current.status))return false;
@@ -98,6 +108,8 @@ public interface FinanceDao {
     @androidx.room.Transaction default void editTransaction(Transaction changed) {
         Transaction current=transactionById(changed.id);
         if(current==null||!"confirmed".equals(current.status))throw new IllegalStateException("El movimiento ya no está disponible");
+        if("Descuento de tarjeta".equals(current.type)||"Descuento de tarjeta".equals(changed.type))
+            throw new IllegalArgumentException("El descuento se registra desde la tarjeta");
         if("Tasa 0%".equals(changed.type) && ((changed.debtId==null&&!("Tasa 0%".equals(current.type)&&current.debtId==null))||
             !(changed.installmentMonths==2||changed.installmentMonths==3||changed.installmentMonths==6||
               changed.installmentMonths==12||changed.installmentMonths==18||changed.installmentMonths==24||changed.installmentMonths==36)))
@@ -141,6 +153,7 @@ public interface FinanceDao {
     }
     @androidx.room.Transaction default void removeTransaction(Transaction value) {
         if (value.debtId != null && "Pago de deuda".equals(value.type)) addToDebt(value.debtId, value.amountCents, System.currentTimeMillis());
+        if (value.debtId != null && "Descuento de tarjeta".equals(value.type)) addToDebt(value.debtId, value.amountCents, System.currentTimeMillis());
         if (TransactionTypes.isCardPurchase(value.type,value.debtId)) applyPayment(value.debtId, value.amountCents, System.currentTimeMillis());
         delete(value);
     }

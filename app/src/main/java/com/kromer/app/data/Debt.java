@@ -28,5 +28,7 @@ public class Debt {
     public long installmentsCents;
     public long overdueCents;
     public long committedPaymentCents;
+    public int fuelDiscountBps;
+    public long fuelDiscountCapCents;
     public long updatedAt;
 }

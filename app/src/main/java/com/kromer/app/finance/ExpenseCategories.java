@@ -15,6 +15,7 @@ public final class ExpenseCategories {
             case "Alimentación": return "Supermercado";
             case "Servicios del hogar": return "Vivienda y hogar";
             case "Comunicaciones": return "Telefonía";
+            case "Gasolina": return "Transporte";
             case "Compras y entretenimiento": return "Compras";
             case "Servicios electrónicos": return "Otros";
             default: return category.trim();

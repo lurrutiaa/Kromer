@@ -50,6 +50,10 @@ public class FinanceRepository {
     });}
     public void payDebt(Transaction payment) { io.execute(() -> dao.recordPayment(payment)); }
     public void addCardPurchase(Transaction expense) { io.execute(() -> dao.recordCardPurchase(expense)); }
+    public void addCardCredit(Transaction credit,Result<Void> result){io.execute(()->{
+        try{dao.recordCardCredit(credit);post(result,null,null);}
+        catch(Exception error){post(result,null,error);}
+    });}
     public void addBankDraft(Transaction draft,Result<Boolean> result){io.execute(()->{
         try{post(result,dao.insertBankDraftIfMissing(draft),null);}
         catch(Exception error){post(result,null,error);}

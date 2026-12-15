@@ -1095,13 +1095,16 @@ public class MainActivity extends AppCompatActivity {
         return box;
     }
     private void transactionRow(LinearLayout parent,Transaction t){
+        boolean cardCredit="Descuento de tarjeta".equals(t.type);
         LinearLayout r=row();View symbol=t.type.equals("Ingreso")?new TrendIconView(this,true,GREEN):
             TransactionTypes.isExpense(t.type)?new TrendIconView(this,false,RED):text("⇄",22,YELLOW,true);
         r.addView(symbol,new LinearLayout.LayoutParams(dp(34),dp(34)));LinearLayout detail=column();add(detail,text(t.description,15,WHITE,true));
         String installmentLabel="Tasa 0%".equals(t.type)?" · Tasa 0% / "+t.installmentMonths+" meses":"";
         if("Transferencia".equals(t.type)&&t.transferToAccount!=null)installmentLabel=" · "+t.account+" → "+t.transferToAccount;
         add(detail,text(t.category+installmentLabel+(t.applyLegalDeductions?" bruto · Desc. de ley":"")+" • "+Instant.ofEpochMilli(t.occurredAt).atZone(ZoneId.systemDefault()).toLocalDate().format(DateTimeFormatter.ofPattern("dd MMM",spanish)),12,MUTED,false));r.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
-        String sign=t.type.equals("Ingreso")?"+":TransactionTypes.isExpense(t.type)?"−":"";TextView value=text(sign+money(t.amountCents),15,t.type.equals("Ingreso")?GREEN:TransactionTypes.isExpense(t.type)?RED:WHITE,true);r.addView(value);
+        String sign=t.type.equals("Ingreso")?"+":TransactionTypes.isExpense(t.type)?"−":"";
+        TextView value=text((cardCredit?"− deuda ":sign)+money(t.amountCents),15,
+            cardCredit?GREEN:t.type.equals("Ingreso")?GREEN:TransactionTypes.isExpense(t.type)?RED:WHITE,true);r.addView(value);
         r.setOnClickListener(v->transactionDetails(t));add(parent,r);line(parent);
     }
     private void accountsScreen(){
@@ -1492,6 +1495,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout heading=row();
         heading.addView(text(t.description,21,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
         TextView edit=detailActionButton("Editar",false,()->{});heading.addView(edit);
+        if("Descuento de tarjeta".equals(t.type))edit.setVisibility(View.GONE);
         TextView delete=detailActionButton("Eliminar",true,()->{});
         LinearLayout.LayoutParams deleteLp=new LinearLayout.LayoutParams(-2,-2);deleteLp.leftMargin=dp(8);
         heading.addView(delete,deleteLp);add(form,heading);gap(form,18);
@@ -1952,12 +1956,63 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout.LayoutParams extraLp=new LinearLayout.LayoutParams(0,dp(46),1);
         extraLp.rightMargin=dp(8);cardActions.addView(addExtra,extraLp);
         cardActions.addView(pay,new LinearLayout.LayoutParams(0,dp(46),1));add(sheet,cardActions);
+        TextView credit=null;
+        if("Promerica".equalsIgnoreCase(d.bank)){
+            gap(sheet,8);credit=button("Registrar descuento recibido",palette.surfaceHigh,WHITE,()->{});add(sheet,credit);
+        }
         AlertDialog dialog=showBottomSheet(sheet);
         openSheet[0]=dialog;
         edit.setOnClickListener(v->{dialog.dismiss();cardEditor(d);});
         delete.setOnClickListener(v->{dialog.dismiss();confirmDeleteCard(d);});
         pay.setOnClickListener(v->{dialog.dismiss();registerPayment(d);});
         addExtra.setOnClickListener(v->{dialog.dismiss();extraFinancingEditor(d);});
+        if(credit!=null)credit.setOnClickListener(v->{dialog.dismiss();cardDiscountEditor(d);});
+    }
+    private void cardDiscountEditor(Debt card){
+        YearMonth[] month={YearMonth.now().minusMonths(1)};
+        LinearLayout sheet=sheetContent();
+        add(sheet,text("Descuento recibido",21,WHITE,true));gap(sheet,8);
+        add(sheet,text("Registra el abono cuando aparezca en el estado de cuenta. Reducirá la deuda de la tarjeta sin contar como ingreso ni pago tuyo.",13,MUTED,false));gap(sheet,14);
+        TextView selectedMonth=button("Mes del descuento: "+month[0]+"  ⌄",palette.surfaceHigh,WHITE,()->{});
+        add(sheet,selectedMonth);gap(sheet,8);
+        EditText amount=cardInput(sheet,"DESCUENTO RECIBIDO","0.00",true,null,true);
+        selectedMonth.setOnClickListener(v->{
+            YearMonth current=YearMonth.now();
+            String[] options={current.minusMonths(1).toString(),current.toString()};
+            showDialog(titledDialog("Mes del descuento").setItems(options,(choice,which)->{
+                month[0]=which==0?current.minusMonths(1):current;
+                selectedMonth.setText("Mes del descuento: "+month[0]+"  ⌄");
+            }));
+        });
+        LinearLayout actions=row();TextView cancel=button("Cancelar",palette.surfaceHigh,WHITE,()->{});
+        TextView save=button("Registrar abono",palette.accent,palette.accentText,()->{});
+        LinearLayout.LayoutParams cancelLp=new LinearLayout.LayoutParams(0,-2,1);cancelLp.rightMargin=dp(8);
+        actions.addView(cancel,cancelLp);actions.addView(save,new LinearLayout.LayoutParams(0,-2,1));add(sheet,actions);
+        AlertDialog dialog=showBottomSheet(sheet);cancel.setOnClickListener(v->dialog.dismiss());
+        save.setOnClickListener(v->{
+            if(!validMoney(amount.getText().toString(),false)||parseAmount(amount.getText().toString())<=0){
+                Toast.makeText(this,"Introduce el descuento aplicado por el banco",Toast.LENGTH_LONG).show();return;
+            }
+            String sourceKey="card-discount:"+card.id+":"+month[0];
+            boolean alreadyRecorded=false;
+            for(Transaction previous:transactions)if(sourceKey.equals(previous.sourceKey))alreadyRecorded=true;
+            if(alreadyRecorded){
+                Toast.makeText(this,"Ya registraste el descuento de ese mes",Toast.LENGTH_LONG).show();return;
+            }
+            Transaction creditTransaction=new Transaction();
+            creditTransaction.occurredAt=System.currentTimeMillis();creditTransaction.amountCents=parseAmount(amount.getText().toString());
+            creditTransaction.type="Descuento de tarjeta";creditTransaction.category="Transporte";
+            creditTransaction.description="Descuento recibido · "+month[0];
+            creditTransaction.account=debtLabel(card);creditTransaction.debtId=card.id;
+            creditTransaction.status="confirmed";creditTransaction.source="manual";
+            creditTransaction.sourceKey=sourceKey;
+            save.setEnabled(false);
+            model.addCardCredit(creditTransaction,(ignored,error)->{
+                save.setEnabled(true);
+                if(error!=null){Toast.makeText(this,error.getMessage(),Toast.LENGTH_LONG).show();return;}
+                dialog.dismiss();Toast.makeText(this,"Descuento registrado",Toast.LENGTH_SHORT).show();
+            });
+        });
     }
     private LinearLayout cardDateBox(String label,String date,String countdown,boolean highlighted){
         LinearLayout box=column();box.setPadding(dp(12),dp(10),dp(12),dp(10));
