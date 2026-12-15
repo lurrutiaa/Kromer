@@ -36,6 +36,15 @@ public final class AppSettings {
                 edit.putString("default_expense_category",ExpenseCategories.current(prefs.getString("default_expense_category","Supermercado")));
                 edit.apply();
             }
+            if(!prefs.getBoolean("gasoline_category_removed",false)){
+                long legacy=Math.max(0,prefs.getLong("budget_Gasolina",0));
+                SharedPreferences.Editor edit=prefs.edit().putBoolean("gasoline_category_removed",true)
+                    .remove("budget_Gasolina");
+                if(legacy>0)edit.putLong("budget_Transporte",sumBudget(Math.max(0,prefs.getLong("budget_Transporte",0)),legacy));
+                if("Gasolina".equals(prefs.getString("default_expense_category","")))
+                    edit.putString("default_expense_category","Transporte");
+                edit.apply();
+            }
         }
     }
     private static long sumBudget(long first,long second){return first>Long.MAX_VALUE-second?Long.MAX_VALUE:first+second;}
@@ -109,11 +118,11 @@ public final class AppSettings {
         JSONObject limits=json.optJSONObject("budgets");
         for(String budgetCategory:CATEGORIES){
             long amount=limits==null?0:Math.max(0,limits.optLong(budgetCategory,0));
-            if(limits!=null)for(String oldName:new String[]{"Alimentación","Servicios del hogar","Comunicaciones","Compras y entretenimiento",REMOVED_CATEGORY})
+            if(limits!=null)for(String oldName:new String[]{"Alimentación","Servicios del hogar","Comunicaciones","Compras y entretenimiento","Gasolina",REMOVED_CATEGORY})
                 if(budgetCategory.equals(ExpenseCategories.current(oldName)))amount=sumBudget(amount,Math.max(0,limits.optLong(oldName,0)));
             edit.putLong("budget_"+budgetCategory,amount);
         }
-        for(String oldName:new String[]{"Alimentación","Servicios del hogar","Comunicaciones","Compras y entretenimiento",REMOVED_CATEGORY})edit.remove("budget_"+oldName);
+        for(String oldName:new String[]{"Alimentación","Servicios del hogar","Comunicaciones","Compras y entretenimiento","Gasolina",REMOVED_CATEGORY})edit.remove("budget_"+oldName);
         edit.apply();
     }
 }

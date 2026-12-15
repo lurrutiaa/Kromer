@@ -40,7 +40,8 @@ public final class BackupJson {
             row.put("monthlyPaymentCents",d.monthlyPaymentCents);row.put("termMonths",d.termMonths);row.put("capitalRateBps",d.capitalRateBps);
             row.put("annualInterestRateBps",d.annualInterestRateBps);row.put("interestAtCutCents",d.interestAtCutCents);
             row.put("feesCents",d.feesCents);row.put("installmentsCents",d.installmentsCents);row.put("overdueCents",d.overdueCents);
-            row.put("committedPaymentCents",d.committedPaymentCents);row.put("updatedAt",d.updatedAt);debtRows.put(row);
+            row.put("committedPaymentCents",d.committedPaymentCents);row.put("fuelDiscountBps",d.fuelDiscountBps);
+            row.put("fuelDiscountCapCents",d.fuelDiscountCapCents);row.put("updatedAt",d.updatedAt);debtRows.put(row);
         }
         root.put("debts",debtRows);
         JSONArray transactionRows=new JSONArray();
@@ -71,12 +72,14 @@ public final class BackupJson {
             d.annualInterestRateBps=row.optInt("annualInterestRateBps",0);d.interestAtCutCents=row.optLong("interestAtCutCents",-1);
             d.feesCents=row.optLong("feesCents",0);d.installmentsCents=row.optLong("installmentsCents",0);
             d.overdueCents=row.optLong("overdueCents",0);d.committedPaymentCents=row.optLong("committedPaymentCents",0);
+            d.fuelDiscountBps=row.optInt("fuelDiscountBps",0);d.fuelDiscountCapCents=row.optLong("fuelDiscountCapCents",0);
             d.updatedAt=row.getLong("updatedAt");
             if(d.paymentDueDate!=null)try{java.time.LocalDate.parse(d.paymentDueDate);}
             catch(RuntimeException invalidDate){throw new JSONException("Fecha de pago inválida en el respaldo");}
             if(d.id<=0||!debtIds.add(d.id)||d.name.trim().isEmpty()||d.openingBalanceCents<0||d.limitOrOriginalCents<0||d.monthlyPaymentCents<0||d.termMonths<0
                 ||d.cutDay<0||d.cutDay>31||d.capitalRateBps<0||d.capitalRateBps>10000||d.annualInterestRateBps<0||d.annualInterestRateBps>10000
                 ||d.interestAtCutCents< -1||d.feesCents<0||d.installmentsCents<0||d.overdueCents<0||d.committedPaymentCents<0
+                ||d.fuelDiscountBps<0||d.fuelDiscountBps>10000||d.fuelDiscountCapCents<0
                 ||(d.parentCardId!=null&&d.parentCardId<=0))
                 throw new JSONException("Deuda inválida en el respaldo");
             debts.add(d);
@@ -98,7 +101,8 @@ public final class BackupJson {
             t.debtId=row.isNull("debtId")?null:row.getLong("debtId");t.applyLegalDeductions=row.optBoolean("applyLegalDeductions",false);
             t.sourceKey=optional(row,"sourceKey");t.installmentMonths=row.optInt("installmentMonths",0);
             if(t.id<=0||!transactionIds.add(t.id)||t.occurredAt<=0||t.amountCents<=0||t.description.trim().isEmpty()
-                ||!(t.type.equals("Gasto")||t.type.equals("Ingreso")||t.type.equals("Pago de deuda")||t.type.equals("Transferencia")||t.type.equals("Tasa 0%"))
+                ||!(t.type.equals("Gasto")||t.type.equals("Ingreso")||t.type.equals("Pago de deuda")||t.type.equals("Transferencia")||t.type.equals("Tasa 0%")||t.type.equals("Descuento de tarjeta"))
+                ||(t.type.equals("Descuento de tarjeta")&&t.debtId!=null&&!cardIds.contains(t.debtId))
                 ||(t.type.equals("Tasa 0%")&&!validInstallmentMonths(t.installmentMonths))
                 ||(t.type.equals("Tasa 0%")&&t.debtId!=null&&!cardIds.contains(t.debtId))
                 ||(!t.type.equals("Tasa 0%")&&t.installmentMonths!=0)

@@ -66,10 +66,12 @@ public final class CardInstallments {
     public static Summary forCard(Debt card,List<Transaction> transactions,ZoneId zone){
         List<Transaction> history=new ArrayList<>();
         for(Transaction t:transactions)if(t.debtId!=null&&t.debtId==card.id&&"confirmed".equals(t.status)
-            &&("Gasto".equals(t.type)||"Tasa 0%".equals(t.type)||"Pago de deuda".equals(t.type)))history.add(t);
+            &&("Gasto".equals(t.type)||"Tasa 0%".equals(t.type)||"Pago de deuda".equals(t.type)
+                ||"Descuento de tarjeta".equals(t.type)))history.add(t);
         history.sort(Comparator.comparingLong((Transaction t)->t.occurredAt).thenComparingLong(t->t.id));
         long revolving=Math.max(0,card.openingBalanceCents);
-        for(Transaction t:history)revolving+="Pago de deuda".equals(t.type)?t.amountCents:-t.amountCents;
+        for(Transaction t:history)revolving+="Pago de deuda".equals(t.type)||"Descuento de tarjeta".equals(t.type)
+            ?t.amountCents:-t.amountCents;
         revolving=Math.max(0,revolving);
         List<Item> items=new ArrayList<>();
         for(Transaction t:history){
@@ -80,6 +82,14 @@ public final class CardInstallments {
                 continue;
             }
             long payment=t.amountCents;
+            if("Descuento de tarjeta".equals(t.type)){
+                long applied=Math.min(payment,revolving);revolving-=applied;payment-=applied;
+                for(Item item:items){
+                    if(payment==0)break;
+                    applied=Math.min(payment,item.remaining);item.remaining-=applied;payment-=applied;
+                }
+                continue;
+            }
             LocalDate paymentDate=Instant.ofEpochMilli(t.occurredAt).atZone(zone).toLocalDate();
             for(Item item:items){
                 long applied=Math.min(payment,item.billedRemaining(paymentDate,card.cutDay));

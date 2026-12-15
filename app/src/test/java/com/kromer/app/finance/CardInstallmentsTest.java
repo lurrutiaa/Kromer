@@ -67,4 +67,13 @@ public class CardInstallmentsTest {
         assertEquals(0,summary.revolvingCents);
         assertEquals(20000,summary.installmentCents);
     }
+
+    @Test public void bankDiscountReducesRevolvingBalanceBeforeZeroPercentPrincipal(){
+        Transaction regular=movement(1,"Gasto",10000,LocalDate.of(2026,11,1));
+        Transaction zero=movement(2,"Tasa 0%",20000,LocalDate.of(2026,11,2));zero.installmentMonths=2;
+        Transaction credit=movement(3,"Descuento de tarjeta",500,LocalDate.of(2026,11,30));
+        CardInstallments.Summary summary=CardInstallments.forCard(card(29500),List.of(regular,zero,credit),ZONE);
+        assertEquals(9500,summary.revolvingCents);
+        assertEquals(20000,summary.installmentCents);
+    }
 }

@@ -38,6 +38,7 @@ public class FinanceViewModel extends AndroidViewModel {
     public void deleteDrafts(List<Long> ids,FinanceRepository.Result<Integer> result){repository.deleteDrafts(ids,result);}
     public void payDebt(Transaction t) { repository.payDebt(t); }
     public void addCardPurchase(Transaction t) { repository.addCardPurchase(t); }
+    public void addCardCredit(Transaction t,FinanceRepository.Result<Void> result){repository.addCardCredit(t,result);}
     public void addBankDraft(Transaction t,FinanceRepository.Result<Boolean> result){repository.addBankDraft(t,result);}
     public void confirmBankDraft(Transaction t,FinanceRepository.Result<Boolean> result){repository.confirmBankDraft(t,result);}
     public void exportBackup(Uri uri,char[] password,FinanceRepository.Result<Void> result){repository.exportBackup(uri,password,result);}
