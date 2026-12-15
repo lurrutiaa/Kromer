@@ -95,6 +95,21 @@ public final class DebtPlanning {
         return plan(debts,strategy,targetMonths,Long.MAX_VALUE);
     }
 
+    public static Plan planWithinBudget(List<Debt> debts,int strategy,long monthlyBudgetCents){
+        if(monthlyBudgetCents<0)throw new IllegalArgumentException("Presupuesto mensual inválido");
+        List<Debt> ordered=priority(debts,strategy);
+        if(ordered.isEmpty())return new Plan(new ArrayList<>(),0,0,0,false,true);
+        Simulation result=simulate(ordered,monthlyBudgetCents,600);
+        if(result.insufficientForMinimum)
+            return new Plan(new ArrayList<>(),0,0,0,true,false);
+        List<PaymentSuggestion> payments=new ArrayList<>();long firstTotal=0;
+        for(int i=0;i<ordered.size();i++){
+            payments.add(new PaymentSuggestion(ordered.get(i),result.firstPayments[i],result.payoffMonths[i]));
+            firstTotal+=result.firstPayments[i];
+        }
+        return new Plan(payments,firstTotal,result.finished?result.months:0,result.interest,false,true);
+    }
+
     public static Plan plan(List<Debt> debts,int strategy,int targetMonths,long monthlyCapCents){
         if(targetMonths<1||targetMonths>360)throw new IllegalArgumentException("Plazo objetivo inválido");
         List<Debt> ordered=priority(debts,strategy);

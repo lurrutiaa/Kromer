@@ -57,6 +57,16 @@ public class DebtPlanningTest {
         assertTrue(capped.monthlyTotalCents<=8000);
         assertTrue(capped.monthsToDebtFree>12);
     }
+    @Test public void everyStrategyRespectsTheConfiguredMonthlyCap(){
+        Debt high=debt(1,120000,5000),low=debt(2,70000,2000);
+        for(int strategy:new int[]{DebtPlanning.AVALANCHE,DebtPlanning.SNOWBALL,DebtPlanning.RELEASE_PAYMENT}){
+            DebtPlanning.Plan plan=DebtPlanning.plan(Arrays.asList(high,low),strategy,6,48750);
+            assertTrue(plan.affordable);
+            assertTrue(plan.monthlyTotalCents<=48750);
+            long allocated=0;for(DebtPlanning.PaymentSuggestion payment:plan.payments)allocated+=payment.amountCents;
+            assertEquals(plan.monthlyTotalCents,allocated);
+        }
+    }
 
     @Test public void salaryBelowRequiredPaymentHasNoSuggestion(){
         Debt loan=debt(1,120000,1200);loan.kind="Préstamo";loan.monthlyPaymentCents=12000;
@@ -64,6 +74,25 @@ public class DebtPlanningTest {
         assertTrue(capped.salaryLimitReached);
         assertTrue(!capped.affordable);
         assertTrue(capped.payments.isEmpty());
+    }
+
+    @Test public void budgetPlanEstimatesPayoffWithoutASelectedTerm(){
+        Debt expensive=debt(1,80000,4200),small=debt(2,20000,1000);
+        for(int strategy:new int[]{DebtPlanning.AVALANCHE,DebtPlanning.SNOWBALL,DebtPlanning.RELEASE_PAYMENT}){
+            DebtPlanning.Plan plan=DebtPlanning.planWithinBudget(Arrays.asList(expensive,small),strategy,12000);
+            assertTrue(plan.affordable);
+            assertTrue(plan.monthlyTotalCents<=12000);
+            assertTrue(plan.monthsToDebtFree>0);
+            assertTrue(plan.payments.get(0).payoffMonth>0);
+            assertTrue(plan.payments.get(1).payoffMonth>0);
+        }
+    }
+
+    @Test public void budgetBelowMinimumDoesNotSuggestPayments(){
+        Debt loan=debt(1,120000,1200);loan.kind="Préstamo";loan.monthlyPaymentCents=12000;
+        DebtPlanning.Plan plan=DebtPlanning.planWithinBudget(Arrays.asList(loan),DebtPlanning.AVALANCHE,8000);
+        assertTrue(!plan.affordable);
+        assertTrue(plan.payments.isEmpty());
     }
 
     @Test public void loanEstimateIncludesInterest() {

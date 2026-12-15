@@ -43,7 +43,7 @@ public class CardReminderReceiver extends BroadcastReceiver {
         List<String> notices=new ArrayList<>();
         for(Debt debt:FinanceDatabase.get(context).financeDao().listDebts()){
             if(!"Tarjeta".equals(debt.kind)||debt.cutDay<=0)continue;
-            String event=CardBilling.reminder(debt.cutDay,today);
+            String event=CardBilling.reminder(debt.cutDay,today,debt.paymentDueDate);
             if(event!=null&&event.startsWith("Pago")&&debt.openingBalanceCents<=0)continue;
             if(event!=null){String name=debt.alias==null||debt.alias.isEmpty()?debt.name:debt.alias;
                 notices.add(name+": "+event);}

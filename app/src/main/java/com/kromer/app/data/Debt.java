@@ -16,6 +16,7 @@ public class Debt {
     public String artworkKey;
     public Long parentCardId;
     public int cutDay;
+    public String paymentDueDate;
     public long openingBalanceCents;
     public long limitOrOriginalCents;
     public long monthlyPaymentCents;
