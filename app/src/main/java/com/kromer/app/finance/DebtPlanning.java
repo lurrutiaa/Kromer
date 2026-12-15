@@ -1,8 +1,10 @@
 package com.kromer.app.finance;
 
 import com.kromer.app.data.Debt;
+import com.kromer.app.data.Transaction;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -86,13 +88,58 @@ public final class DebtPlanning {
     private static long planningFloor(Debt debt,long balance){
         long interest=monthlyInterest(balance,debt.annualInterestRateBps);
         long due=balance+interest;
-        if("Préstamo".equals(debt.kind))return Math.min(due,Math.max(0,debt.monthlyPaymentCents));
+        if("Préstamo".equals(debt.kind)||"Cuota 0%".equals(debt.kind))
+            return Math.min(due,Math.max(0,debt.monthlyPaymentCents));
         long principalPart=Math.max(1,(balance+99)/100);
         return Math.min(due,interest+principalPart);
     }
 
+    public static List<Debt> strategyDebts(List<Debt> debts,boolean includePersonalLoans){
+        List<Debt> included=new ArrayList<>();
+        for(Debt debt:debts)if(includePersonalLoans||!"Préstamo".equals(debt.kind))included.add(debt);
+        return included;
+    }
+
+    public static List<Debt> separateCardInstallments(List<Debt> debts,List<Transaction> transactions,ZoneId zone){
+        List<Debt> separated=new ArrayList<>();
+        for(Debt debt:debts){
+            if(!"Tarjeta".equals(debt.kind)){separated.add(debt);continue;}
+            CardInstallments.Summary installments=CardInstallments.forCard(debt,transactions,zone);
+            if(installments.installmentCents==0){separated.add(debt);continue;}
+            Debt revolving=new Debt();revolving.id=debt.id;revolving.kind=debt.kind;
+            revolving.name=debt.name;revolving.alias=debt.alias;
+            revolving.openingBalanceCents=installments.revolvingCents;
+            revolving.annualInterestRateBps=debt.annualInterestRateBps;
+            if(revolving.openingBalanceCents>0)separated.add(revolving);
+            for(CardInstallments.Purchase purchase:installments.purchases){
+                Debt installment=new Debt();installment.id=-purchase.transactionId;
+                installment.parentCardId=debt.id;installment.kind="Cuota 0%";
+                installment.name="Tasa 0% · "+purchase.description;
+                installment.openingBalanceCents=purchase.remainingCents;
+                installment.monthlyPaymentCents=Math.min(purchase.remainingCents,purchase.monthlyCents);
+                separated.add(installment);
+            }
+        }
+        return separated;
+    }
+
     public static Plan plan(List<Debt> debts,int strategy,int targetMonths){
         return plan(debts,strategy,targetMonths,Long.MAX_VALUE);
+    }
+
+    public static Plan planWithinBudget(List<Debt> debts,int strategy,long monthlyBudgetCents){
+        if(monthlyBudgetCents<0)throw new IllegalArgumentException("Presupuesto mensual inválido");
+        List<Debt> ordered=priority(debts,strategy);
+        if(ordered.isEmpty())return new Plan(new ArrayList<>(),0,0,0,false,true);
+        Simulation result=simulate(ordered,monthlyBudgetCents,600);
+        if(result.insufficientForMinimum)
+            return new Plan(new ArrayList<>(),0,0,0,true,false);
+        List<PaymentSuggestion> payments=new ArrayList<>();long firstTotal=0;
+        for(int i=0;i<ordered.size();i++){
+            payments.add(new PaymentSuggestion(ordered.get(i),result.firstPayments[i],result.payoffMonths[i]));
+            firstTotal+=result.firstPayments[i];
+        }
+        return new Plan(payments,firstTotal,result.finished?result.months:0,result.interest,false,true);
     }
 
     public static Plan plan(List<Debt> debts,int strategy,int targetMonths,long monthlyCapCents){
@@ -134,6 +181,7 @@ public final class DebtPlanning {
             if(required>monthlyBudget)return new Simulation(first,payoff,month,totalInterest,false,true);
             long extra=monthlyBudget-required;
             for(int i=0;i<size&&extra>0;i++){
+                if("Cuota 0%".equals(debts.get(i).kind))continue;
                 long add=Math.min(extra,due[i]-payment[i]);payment[i]+=add;extra-=add;
             }
             boolean finished=true;

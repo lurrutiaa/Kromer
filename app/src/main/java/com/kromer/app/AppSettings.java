@@ -51,7 +51,11 @@ public final class AppSettings {
     public void setDefaultYearly(boolean value){prefs.edit().putBoolean("default_yearly",value).apply();}
     public long monthlySalaryCents(){return Math.max(0,prefs.getLong("monthly_salary_cents",0));}
     public void setMonthlySalaryCents(long cents){prefs.edit().putLong("monthly_salary_cents",Math.max(0,cents)).apply();}
-    public long monthlyDebtCapCents(){return monthlySalaryCents()/2;}
+    public int debtSalaryPercent(){return Math.max(0,Math.min(100,prefs.getInt("debt_salary_percent",50)));}
+    public void setDebtSalaryPercent(int percent){prefs.edit().putInt("debt_salary_percent",Math.max(0,Math.min(100,percent))).apply();}
+    public boolean includePersonalLoansInStrategies(){return prefs.getBoolean("include_personal_loans_in_strategies",false);}
+    public void setIncludePersonalLoansInStrategies(boolean value){prefs.edit().putBoolean("include_personal_loans_in_strategies",value).apply();}
+    public long monthlyDebtCapCents(){long salary=monthlySalaryCents();return salary/100*debtSalaryPercent()+(salary%100)*debtSalaryPercent()/100;}
     public boolean budgetEnabled(){return prefs.getBoolean("budget_enabled",true);}
     public void setBudgetEnabled(boolean value){prefs.edit().putBoolean("budget_enabled",value).apply();}
     public int budgetThreshold(){return prefs.getInt("budget_threshold",80);}
@@ -77,7 +81,8 @@ public final class AppSettings {
         json.put("budgetEnabled",budgetEnabled());json.put("budgetThreshold",budgetThreshold());
         JSONObject limits=new JSONObject();for(String category:CATEGORIES)limits.put(category,budget(category));json.put("budgets",limits);
         json.put("bankEnabled",bankEnabled());json.put("bankKeywords",bankKeywords());
-        json.put("monthlySalaryCents",monthlySalaryCents());return json;
+        json.put("monthlySalaryCents",monthlySalaryCents());json.put("debtSalaryPercent",debtSalaryPercent());
+        json.put("includePersonalLoansInStrategies",includePersonalLoansInStrategies());return json;
     }
     public void applyJson(JSONObject json) throws JSONException {
         String mode=json.optString("appearance","dark");
@@ -98,7 +103,9 @@ public final class AppSettings {
             .putInt("budget_threshold",json.optInt("budgetThreshold",80)==100?100:80)
             .putBoolean("bank_enabled",json.optBoolean("bankEnabled",false))
             .putString("bank_keywords",json.optString("bankKeywords",DEFAULT_BANK_KEYWORDS))
-            .putLong("monthly_salary_cents",Math.max(0,json.optLong("monthlySalaryCents",0)));
+            .putLong("monthly_salary_cents",Math.max(0,json.optLong("monthlySalaryCents",0)))
+            .putInt("debt_salary_percent",Math.max(0,Math.min(100,json.optInt("debtSalaryPercent",50))))
+            .putBoolean("include_personal_loans_in_strategies",json.optBoolean("includePersonalLoansInStrategies",false));
         JSONObject limits=json.optJSONObject("budgets");
         for(String budgetCategory:CATEGORIES){
             long amount=limits==null?0:Math.max(0,limits.optLong(budgetCategory,0));
